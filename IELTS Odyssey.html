@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>IELTS Odyssey</title>
-<meta name="claude:search" content="IELTS Odyssey is an IELTS preparation platform with login and sign up, and separate student, teacher and admin dashboards. Users log in with demo accounts, browse resources, book mock tests and manage content. Clean red and white design with a sidebar, like a simple learning management system.">
+<meta name="claude:search" content="IELTS Odyssey is a demo IELTS preparation platform with separate student, teacher and admin dashboards. Users log in with demo accounts, browse resources, book mock tests and manage content. Clean red and white design with a sidebar, like a simple learning management system.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
@@ -29,22 +29,6 @@ th{text-align:left;font-weight:600;font-size:13px;padding:8px;border-bottom:1px 
 <script type="text/babel">
 const {useState,useEffect,useContext,createContext}=React;
 const Ctx=createContext(); const useC=()=>useContext(Ctx);
-/* ---------- API layer (change IELTS_API_BASE to point at another server) ---------- */
-const API_BASE=(window.IELTS_API_BASE||(location.protocol==='file:'?'http://localhost:5000/api':'/api')).replace(/\/$/,'');
-let onUnauthorized=()=>{};
-async function api(path,{method='GET',body,auth=true}={}){
- let res;
- try{res=await fetch(API_BASE+path,{method,credentials:'include',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined})}
- catch(e){throw {message:'Cannot reach the server. Make sure the backend is running.'}}
- const data=await res.json().catch(()=>({}));
- if(!res.ok){if(res.status===401&&auth)onUnauthorized(data.message);throw {message:data.message||'Something went wrong.',errors:data.errors,status:res.status}}
- return data;
-}
-const authApi={
- register:b=>api('/auth/register',{method:'POST',body:b,auth:false}),
- login:b=>api('/auth/login',{method:'POST',body:b,auth:false}),
- logout:()=>api('/auth/logout',{method:'POST',auth:false}),
- me:(auth=true)=>api('/auth/me',{auth})};
 const MODS=['Listening','Reading','Writing','Speaking'];
 const seed={
  users:[
@@ -135,9 +119,9 @@ function UsersCrud({role,title}){
   extra={u=><button className="btn2 mr-1" onClick={()=>setDb(d=>({...d,users:d.users.map(x=>x.id===u.id?{...x,active:!x.active}:x)}))}>{u.active?'Deactivate':'Activate'}</button>}/></>;
 }
 function Profile(){
- const {patchUser,user}=useC(); const [f,setF]=useState({name:user.name,email:user.email,target:user.target||''}),[err,setErr]=useState({}),[ok,setOk]=useState(false);
+ const {db,setDb,user}=useC(); const [f,setF]=useState({name:user.name,email:user.email,target:user.target||''}),[err,setErr]=useState({}),[ok,setOk]=useState(false);
  const submit=e=>{e.preventDefault();const er={};if(!f.name.trim())er.name='Required';if(!/^\S+@\S+\.\S+$/.test(f.email))er.email='Enter a valid email';setErr(er);setOk(false);
-  if(Object.keys(er).length)return;patchUser(f);setOk(true)};
+  if(Object.keys(er).length)return;setDb(d=>({...d,users:d.users.map(u=>u.id===user.id?{...u,...f}:u)}));setOk(true)};
  return <><Title>My Profile</Title><form onSubmit={submit} className="card max-w-md grid gap-3">
   {[['name','Full name'],['email','Email'],...(user.role==='student'?[['target','Target band (e.g. 7.0)']]:[])].map(([k,l])=><label key={k} className="text-sm">{l}<input className="inp mt-1" value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})}/>{err[k]&&<span className="text-red-600 text-xs">{err[k]}</span>}</label>)}
   <div className="text-sm muted">Role: {user.role}</div><div><button className="btn">Save changes</button>{ok&&<span className="ml-3 text-sm text-red-600">Saved</span>}</div></form></>;
@@ -214,68 +198,36 @@ const A={
 const PAGES={student:S,teacher:T,admin:A};
 
 /* ---------- auth + layout ---------- */
-function PwInput({value,onChange,placeholder,autoComplete}){
- const [show,setShow]=useState(false);
- return <div className="relative"><input className="inp pr-16" type={show?'text':'password'} placeholder={placeholder} autoComplete={autoComplete} value={value} onChange={onChange}/><button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-red-600" onClick={()=>setShow(!show)}>{show?'Hide':'Show'}</button></div>;
+function Login({onLogin}){
+ const [id,setId]=useState(''),[pw,setPw]=useState(''),[err,setErr]=useState('');
+ const submit=e=>{e.preventDefault();if(!id.trim()||!pw)return setErr('Enter your email or username and password.');if(!onLogin(id.trim(),pw))setErr('Invalid credentials.')};
+ return <div className="min-h-screen flex items-center justify-center p-4"><div className="card w-full max-w-sm">
+  <div className="text-center mb-5"><div className="text-2xl font-bold text-red-600">IELTS Odyssey</div><div className="muted text-sm">Sign in to continue</div></div>
+  <form onSubmit={submit} className="grid gap-3"><input className="inp" placeholder="Email or username" value={id} onChange={e=>setId(e.target.value)}/><input className="inp" type="password" placeholder="Password" value={pw} onChange={e=>setPw(e.target.value)}/>
+  {err&&<div className="text-red-600 text-sm">{err}</div>}<button className="btn py-2">Login</button></form>
+  <div className="soft rounded p-3 mt-4 text-xs muted">Demo accounts:<br/>student@demo.com / student123<br/>teacher@demo.com / teacher123<br/>admin@demo.com / admin123</div></div></div>;
 }
-const EMAIL_RE=/^\S+@\S+\.\S+$/;
-const FieldErr=({e})=>e?<span className="text-red-600 text-xs">{e}</span>:null;
-function AuthCard({sub,children}){return <div className="min-h-screen flex items-center justify-center p-4"><div className="card w-full max-w-sm"><div className="text-center mb-5"><div className="text-2xl font-bold text-red-600">IELTS Odyssey</div><div className="muted text-sm">{sub}</div></div>{children}</div></div>}
-const Notice=({n})=>n?<div className={(n.t==='ok'?'soft ':'')+'rounded p-3 mb-3 text-sm '+(n.t==='err'?'text-red-600':'')}>{n.m}</div>:null;
-function Login({go,notice,onAuth}){
- const [f,setF]=useState({email:'',password:''}),[err,setErr]=useState({}),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false);
- const submit=async e=>{e.preventDefault();const er={};
-  if(!EMAIL_RE.test(f.email.trim()))er.email='Enter a valid email address';
-  if(!f.password)er.password='Enter your password';
-  setErr(er);setMsg('');if(Object.keys(er).length)return;
-  setBusy(true);
-  try{const r=await authApi.login({email:f.email.trim(),password:f.password});onAuth(r.user)}
-  catch(x){setMsg(x.message);setBusy(false)}};
- return <AuthCard sub="Sign in to continue"><Notice n={notice}/>
-  <form onSubmit={submit} className="grid gap-3" noValidate>
-   <label className="text-sm">Email address<input className="inp mt-1" type="email" autoComplete="email" value={f.email} onChange={e=>setF({...f,email:e.target.value})}/><FieldErr e={err.email}/></label>
-   <label className="text-sm">Password<div className="mt-1"><PwInput autoComplete="current-password" value={f.password} onChange={e=>setF({...f,password:e.target.value})}/></div><FieldErr e={err.password}/></label>
-   {msg&&<div className="text-red-600 text-sm">{msg}</div>}
-   <button className="btn py-2" disabled={busy}>{busy?'Logging in…':'Login'}</button></form>
-  <p className="text-sm text-center mt-4 muted">Don’t have an account? <a href="#signup" className="text-red-600 font-medium">Sign Up</a></p></AuthCard>;
-}
-function Signup({go,onDone}){
- const [f,setF]=useState({fullName:'',email:'',password:'',confirmPassword:''}),[err,setErr]=useState({}),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false);
- const submit=async e=>{e.preventDefault();const er={};
-  if(!f.fullName.trim())er.fullName='Full name is required';
-  if(!f.email.trim())er.email='Email is required';else if(!EMAIL_RE.test(f.email.trim()))er.email='Enter a valid email address';
-  if(!f.password)er.password='Password is required';else if(f.password.length<8||!/[A-Za-z]/.test(f.password)||!/\d/.test(f.password))er.password='Use at least 8 characters with a letter and a number';
-  if(!f.confirmPassword)er.confirmPassword='Please confirm your password';else if(f.confirmPassword!==f.password)er.confirmPassword='Passwords do not match';
-  setErr(er);setMsg('');if(Object.keys(er).length)return;
-  setBusy(true);
-  try{await authApi.register({...f,fullName:f.fullName.trim(),email:f.email.trim()});onDone()}
-  catch(x){setErr(x.errors||{});setMsg(x.message);setBusy(false)}};
- const row=(k,l,pw,ac)=><label className="text-sm">{l}<div className="mt-1">{pw?<PwInput autoComplete={ac} value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})}/>:<input className="inp" type={k==='email'?'email':'text'} autoComplete={ac} value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})}/>}</div><FieldErr e={err[k]}/></label>;
- return <AuthCard sub="Create your student account">
-  <form onSubmit={submit} className="grid gap-3" noValidate>
-   {row('fullName','Full name',0,'name')}{row('email','Email address',0,'email')}{row('password','Password',1,'new-password')}{row('confirmPassword','Confirm password',1,'new-password')}
-   {msg&&<div className="text-red-600 text-sm">{msg}</div>}
-   <button className="btn py-2" disabled={busy}>{busy?'Creating account…':'Sign Up'}</button></form>
-  <p className="text-sm text-center mt-4 muted">Already have an account? <a href="#login" className="text-red-600 font-medium">Login</a></p></AuthCard>;
+function Shell({user,view,go,logout,children}){
+ const [open,setOpen]=useState(false);
+ return <div className="min-h-screen md:flex">
+  <div className="md:hidden flex items-center justify-between p-3 border-b line card" style={{borderRadius:0}}><b className="text-red-600">IELTS Odyssey</b><button className="btn2" onClick={()=>setOpen(!open)}>Menu</button></div>
+  <aside className={(open?'block':'hidden')+' md:block md:w-60 shrink-0 p-3 border-r line md:min-h-screen'} style={{background:'var(--surface)'}}>
+   <div className="hidden md:block text-xl font-bold text-red-600 px-2 mb-1">IELTS Odyssey</div><div className="muted text-xs px-2 mb-4 capitalize">{user.role} · {user.name}</div>
+   <nav className="grid gap-1">{NAV[user.role].map(([k,l])=><button key={k} className={'nav '+(view===k?'on':'')} onClick={()=>{go(user.role+'-'+k);setOpen(false)}}>{l}</button>)}<button className="nav" onClick={logout}>Logout</button></nav></aside>
+  <main className="flex-1 p-4 md:p-6 max-w-5xl w-full">{children}</main></div>;
 }
 function App(){
- const [db,setDb]=useState(seed),[apiUser,setApiUser]=useState(null),[extra,setExtra]=useState({}),[ready,setReady]=useState(false),[notice,setNotice]=useState(null),[hash,setHash]=useState(location.hash.slice(1));
- const go=r=>{location.hash=r};
+ const [db,setDb]=useState(seed),[uid,setUid]=useState(()=>{try{return +sessionStorage.getItem('uid')||null}catch(e){return null}}),[hash,setHash]=useState(location.hash.slice(1));
  useEffect(()=>{const h=()=>setHash(location.hash.slice(1));addEventListener('hashchange',h);return()=>removeEventListener('hashchange',h)},[]);
- const dropSession=n=>{setApiUser(null);setExtra({});setNotice(n||null);go('login')};
- useEffect(()=>{onUnauthorized=m=>dropSession({t:'err',m:m||'Your session has expired. Please log in again.'})});
- useEffect(()=>{authApi.me(false).then(r=>setApiUser(r.user)).catch(()=>{}).finally(()=>setReady(true))},[]);
- useEffect(()=>{if(apiUser)authApi.me().catch(()=>{})},[hash]); // re-checks the session on every page change
- const user=apiUser&&{scores:[0,0,0,0],target:'',...apiUser,...extra};
+ const user=db.users.find(u=>u.id===uid&&u.active),go=r=>{location.hash=r};
  const [role,view]=hash.split('-');const valid=user&&role===user.role&&NAV[role].some(n=>n[0]===view);
- useEffect(()=>{if(!ready)return;if(!user){if(hash!=='login'&&hash!=='signup')go('login')}else if(!valid)go(user.role+'-dashboard')},[hash,ready,apiUser]);
- const onAuth=u=>{setApiUser(u);setNotice(null);go(u.role+'-dashboard')};
- const logout=async()=>{try{await authApi.logout()}catch(e){}dropSession({t:'ok',m:'You have been logged out.'})};
- if(!ready)return <div className="min-h-screen flex items-center justify-center muted">Loading…</div>;
- if(!user)return hash==='signup'?<Signup go={go} onDone={()=>{setNotice({t:'ok',m:'Account created successfully. Please log in.'});go('login')}}/>:<Login go={go} notice={notice} onAuth={onAuth}/>;
+ useEffect(()=>{if(!user&&hash!=='login')go('login');else if(user&&!valid)go(user.role+'-dashboard')},[hash,uid]);
+ const login=(id,pw)=>{const u=db.users.find(x=>(x.email===id||x.username===id)&&x.pw===pw&&x.active);if(!u)return false;try{sessionStorage.setItem('uid',u.id)}catch(e){}setUid(u.id);go(u.role+'-dashboard');return true};
+ const logout=()=>{try{sessionStorage.removeItem('uid')}catch(e){}setUid(null);go('login')};
+ if(!user)return <Login onLogin={login}/>;
  if(!valid)return null;
  const Page=PAGES[role][view];
- return <Ctx.Provider value={{db,setDb,user,patchUser:p=>setExtra(e=>({...e,...p}))}}><Shell user={user} view={view} go={go} logout={logout}><Page/></Shell></Ctx.Provider>;
+ return <Ctx.Provider value={{db,setDb,user}}><Shell user={user} view={view} go={go} logout={logout}><Page/></Shell></Ctx.Provider>;
 }
 ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
 </script>
