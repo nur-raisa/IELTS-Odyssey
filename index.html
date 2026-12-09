@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IELTS Odyssey</title>
+<meta name="claude:search" content="IELTS Odyssey is an IELTS preparation platform with login and sign up, and separate student, teacher and admin dashboards. Users log in with demo accounts, browse resources, book mock tests and manage content. Clean red and white design with a sidebar, like a simple learning management system.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.0/babel.min.js"></script>
+<style>
+:root{--bg:#fafafa;--surface:#fff;--soft:#fef2f2;--line:#e5e7eb;--text:#1f2937;--muted:#6b7280;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1917;--surface:#292524;--soft:#3b1f1f;--line:#44403c;--text:#f5f5f4;--muted:#a8a29e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1c1917;--surface:#292524;--soft:#3b1f1f;--line:#44403c;--text:#f5f5f4;--muted:#a8a29e;color-scheme:dark}
+html,body{margin:0}body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.muted{color:var(--muted)}.soft{background:var(--soft)}.line{border-color:var(--line)}
+.btn{background:#dc2626;color:#fff;border-radius:6px;padding:6px 12px;font-size:14px;border:0;cursor:pointer}.btn:hover{background:#b91c1c}
+.btn2{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 12px;font-size:14px;cursor:pointer}.btn2:hover{background:var(--soft)}
+.inp{width:100%;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:14px}.inp:focus{outline:2px solid #dc2626;outline-offset:-1px}
+.nav{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:6px;font-size:14px;background:none;border:0;color:var(--text);cursor:pointer}.nav:hover{background:var(--soft)}.nav.on{background:#dc2626;color:#fff}
+th{text-align:left;font-weight:600;font-size:13px;padding:8px;border-bottom:1px solid var(--line)}td{padding:8px;border-bottom:1px solid var(--line);font-size:14px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bar>i{display:block;height:100%;background:#dc2626}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useContext,createContext}=React;
+const Ctx=createContext(); const useC=()=>useContext(Ctx);
+/* ---------- API layer (change IELTS_API_BASE to point at another server) ---------- */
+const API_BASE=(window.IELTS_API_BASE||(location.protocol==='file:'?'http://localhost:5000/api':'/api')).replace(/\/$/,'');
+let onUnauthorized=()=>{};
+async function api(path,{method='GET',body,auth=true}={}){
+ let res;
+ try{res=await fetch(API_BASE+path,{method,credentials:'include',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined})}
+ catch(e){throw {message:'Cannot reach the server. Make sure the backend is running.'}}
+ const data=await res.json().catch(()=>({}));
+ if(!res.ok){if(res.status===401&&auth)onUnauthorized(data.message);throw {message:data.message||'Something went wrong.',errors:data.errors,status:res.status}}
+ return data;
+}
+const authApi={
+ register:b=>api('/auth/register',{method:'POST',body:b,auth:false}),
+ login:b=>api('/auth/login',{method:'POST',body:b,auth:false}),
+ logout:()=>api('/auth/logout',{method:'POST',auth:false}),
+ me:(auth=true)=>api('/auth/me',{auth})};
+const MODS=['Listening','Reading','Writing','Speaking'];
+const seed={
+ users:[
+  {id:1,name:'Sara Ahmed',email:'student@demo.com',username:'student',pw:'student123',role:'student',active:true,target:'7.0',scores:[72,65,58,60]},
+  {id:2,name:'Mr. Rahman',email:'teacher@demo.com',username:'teacher',pw:'teacher123',role:'teacher',active:true,scores:[0,0,0,0]},
+  {id:3,name:'Site Admin',email:'admin@demo.com',username:'admin',pw:'admin123',role:'admin',active:true,scores:[0,0,0,0]},
+  {id:4,name:'Nabil Hasan',email:'nabil@demo.com',username:'nabil',pw:'demo123',role:'student',active:true,target:'6.5',scores:[55,70,48,52]},
+  {id:5,name:'Tania Islam',email:'tania@demo.com',username:'tania',pw:'demo123',role:'student',active:false,target:'7.5',scores:[80,78,66,70]}],
+ resources:[
+  {id:1,title:'Listening Section Strategies',module:'Listening',type:'Video'},
+  {id:2,title:'Skimming and Scanning Notes',module:'Reading',type:'Notes'},
+  {id:3,title:'Task 2 Essay Structure',module:'Writing',type:'Study material'},
+  {id:4,title:'Part 2 Cue Card Practice',module:'Speaking',type:'Practice'},
+  {id:5,title:'Map Labelling Drills',module:'Listening',type:'Practice'}],
+ tests:[
+  {id:1,title:'Listening Practice Test 1',module:'Listening',duration:30},
+  {id:2,title:'Academic Reading Test 1',module:'Reading',duration:60},
+  {id:3,title:'Writing Task 1 and 2 Set A',module:'Writing',duration:60},
+  {id:4,title:'Speaking Mock Questions',module:'Speaking',duration:15}],
+ slots:[
+  {id:1,date:'2026-12-14',time:'10:00',by:null},{id:2,date:'2026-12-14',time:'14:00',by:4},
+  {id:3,date:'2026-12-16',time:'11:00',by:null},{id:4,date:'2026-12-18',time:'09:30',by:null}],
+ tasks:[
+  {id:1,title:'Complete Listening Test 1',module:'Listening',done:true},
+  {id:2,title:'Read two Academic passages',module:'Reading',done:false},
+  {id:3,title:'Write one Task 2 essay',module:'Writing',done:false},
+  {id:4,title:'Record a Part 2 answer',module:'Speaking',done:false}],
+ bookmarks:[1,3], site:{name:'IELTS Odyssey',email:'support@ieltsodyssey.example',reg:true}};
+const NAV={
+ student:[['dashboard','Dashboard'],['resources','IELTS Resources'],['tests','Practice Tests'],['booking','Mock Test Booking'],['plan','My Study Plan'],['bookmarks','My Bookmarks'],['profile','My Profile']],
+ teacher:[['dashboard','Dashboard'],['resources','Manage Resources'],['tests','Manage Practice Tests'],['mocks','Mock Test Management'],['students','Student List'],['performance','Student Performance'],['profile','My Profile']],
+ admin:[['dashboard','Dashboard'],['users','User Management'],['teachers','Teacher Management'],['students','Student Management'],['resources','Resource Management'],['mocks','Mock Test Management'],['reports','Reports & Analytics'],['settings','Settings']]};
+
+/* ---------- reusable components ---------- */
+const Stat=({label,value})=><div className="card"><div className="muted text-sm">{label}</div><div className="text-2xl font-semibold text-red-600">{value}</div></div>;
+const Empty=({text})=><div className="card text-center muted">{text}</div>;
+const Title=({children})=><h1 className="text-xl font-semibold mb-4">{children}</h1>;
+const Progress=({v})=><div className="bar"><i style={{width:v+'%'}}/></div>;
+const ModuleCards=({scores})=><div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{MODS.map((m,i)=><div key={m} className="card"><div className="flex justify-between text-sm mb-2"><span>{m}</span><b>{scores[i]}%</b></div><Progress v={scores[i]}/></div>)}</div>;
+
+function Crud({items,fields,cols,onSave,onDelete,extra,readOnly,addLabel='Add new'}){
+ const [form,setForm]=useState(null),[err,setErr]=useState({});
+ const submit=e=>{e.preventDefault();const er={};
+  fields.forEach(f=>{const v=form[f.k];
+   if(f.req&&!String(v??'').trim())er[f.k]='Required';
+   else if(f.type==='email'&&!/^\S+@\S+\.\S+$/.test(v||''))er[f.k]='Enter a valid email';
+   else if(f.type==='number'&&(isNaN(v)||+v<=0))er[f.k]='Enter a positive number'});
+  setErr(er);if(Object.keys(er).length)return;onSave(form);setForm(null)};
+ return <div>
+  {!readOnly&&<div className="mb-3"><button className="btn" onClick={()=>{setForm(Object.fromEntries(fields.map(f=>[f.k,f.options?f.options[0]:''])));setErr({})}}>{addLabel}</button></div>}
+  {form&&<form onSubmit={submit} className="card mb-4 grid sm:grid-cols-2 gap-3">
+   {fields.map(f=><label key={f.k} className="text-sm">{f.label}
+    {f.options?<select className="inp mt-1" value={form[f.k]} onChange={e=>setForm({...form,[f.k]:e.target.value})}>{f.options.map(o=><option key={o}>{o}</option>)}</select>
+    :<input className="inp mt-1" type={f.type==='number'?'number':'text'} value={form[f.k]??''} onChange={e=>setForm({...form,[f.k]:e.target.value})}/>}
+    {err[f.k]&&<span className="text-red-600 text-xs">{err[f.k]}</span>}</label>)}
+   <div className="sm:col-span-2 flex gap-2"><button className="btn">Save</button><button type="button" className="btn2" onClick={()=>setForm(null)}>Cancel</button></div></form>}
+  {items.length===0?<Empty text="Nothing here yet."/>:
+  <div className="card overflow-x-auto p-0"><table className="w-full"><thead><tr>{cols.map(c=><th key={c[0]}>{c[1]}</th>)}<th></th></tr></thead><tbody>
+   {items.map(it=><tr key={it.id}>{cols.map(c=><td key={c[0]}>{c[2]?c[2](it):String(it[c[0]]??'')}</td>)}
+    <td className="whitespace-nowrap text-right">{extra&&extra(it)}{!readOnly&&<><button className="btn2 mr-1" onClick={()=>{setForm({...it});setErr({})}}>Edit</button><button className="btn2" onClick={()=>onDelete(it)}>Delete</button></>}</td></tr>)}
+  </tbody></table></div>}
+ </div>;
+}
+
+/* ---------- shared role pages ---------- */
+function ResourcesCrud(){
+ const {db,setDb}=useC();
+ const save=f=>setDb(d=>({...d,resources:f.id?d.resources.map(r=>r.id===f.id?f:r):[...d.resources,{...f,id:Date.now()}]}));
+ return <><Title>Learning Resources</Title><Crud items={[...db.resources].sort((a,b)=>a.module.localeCompare(b.module))} onSave={save}
+  onDelete={r=>setDb(d=>({...d,resources:d.resources.filter(x=>x.id!==r.id),bookmarks:d.bookmarks.filter(b=>b!==r.id)}))}
+  fields={[{k:'title',label:'Title',req:1},{k:'module',label:'Module',options:MODS},{k:'type',label:'Type',options:['Video','Notes','Study material','Practice']}]}
+  cols={[['title','Title'],['module','Module'],['type','Type']]}/></>;
+}
+function TestsCrud(){
+ const {db,setDb}=useC();
+ const save=f=>setDb(d=>({...d,tests:f.id?d.tests.map(r=>r.id===f.id?f:r):[...d.tests,{...f,id:Date.now()}]}));
+ return <><Title>Practice Tests</Title><Crud items={db.tests} onSave={save} onDelete={t=>setDb(d=>({...d,tests:d.tests.filter(x=>x.id!==t.id)}))}
+  fields={[{k:'title',label:'Title',req:1},{k:'module',label:'Module',options:MODS},{k:'duration',label:'Duration (minutes)',type:'number',req:1}]}
+  cols={[['title','Title'],['module','Module'],['duration','Minutes']]}/></>;
+}
+function UsersCrud({role,title}){
+ const {db,setDb}=useC(); const items=db.users.filter(u=>!role||u.role===role);
+ const save=f=>setDb(d=>({...d,users:f.id?d.users.map(u=>u.id===f.id?{...u,...f}:u):[...d.users,{scores:[0,0,0,0],active:true,pw:'demo123',role:role||'student',username:f.email.split('@')[0],...f,id:Date.now()}]}));
+ const fields=[{k:'name',label:'Full name',req:1},{k:'email',label:'Email',type:'email',req:1}];
+ if(!role)fields.push({k:'role',label:'Role',options:['student','teacher','admin']});
+ return <><Title>{title}</Title><Crud items={items} fields={fields} onSave={save} onDelete={u=>setDb(d=>({...d,users:d.users.filter(x=>x.id!==u.id)}))}
+  cols={[['name','Name'],['email','Email'],['role','Role'],['active','Status',u=>u.active?'Active':'Inactive']]}
+  extra={u=><button className="btn2 mr-1" onClick={()=>setDb(d=>({...d,users:d.users.map(x=>x.id===u.id?{...x,active:!x.active}:x)}))}>{u.active?'Deactivate':'Activate'}</button>}/></>;
+}
+function Profile(){
+ const {patchUser,user}=useC(); const [f,setF]=useState({name:user.name,email:user.email,target:user.target||''}),[err,setErr]=useState({}),[ok,setOk]=useState(false);
+ const submit=e=>{e.preventDefault();const er={};if(!f.name.trim())er.name='Required';if(!/^\S+@\S+\.\S+$/.test(f.email))er.email='Enter a valid email';setErr(er);setOk(false);
+  if(Object.keys(er).length)return;patchUser(f);setOk(true)};
+ return <><Title>My Profile</Title><form onSubmit={submit} className="card max-w-md grid gap-3">
+  {[['name','Full name'],['email','Email'],...(user.role==='student'?[['target','Target band (e.g. 7.0)']]:[])].map(([k,l])=><label key={k} className="text-sm">{l}<input className="inp mt-1" value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})}/>{err[k]&&<span className="text-red-600 text-xs">{err[k]}</span>}</label>)}
+  <div className="text-sm muted">Role: {user.role}</div><div><button className="btn">Save changes</button>{ok&&<span className="ml-3 text-sm text-red-600">Saved</span>}</div></form></>;
+}
+function Bookings({admin}){
+ const {db,setDb}=useC(); const name=id=>db.users.find(u=>u.id===id)?.name||'—';
+ const save=f=>setDb(d=>({...d,slots:f.id?d.slots.map(s=>s.id===f.id?{...s,date:f.date,time:f.time}:s):[...d.slots,{date:f.date,time:f.time,by:null,id:Date.now()}]}));
+ const bad=s=>0;
+ return <><Title>Mock Test {admin?'Bookings':'Management'}</Title>
+  <Crud readOnly={admin} items={db.slots} onSave={save} onDelete={s=>setDb(d=>({...d,slots:d.slots.filter(x=>x.id!==s.id)}))} addLabel="Add slot"
+   fields={[{k:'date',label:'Date (YYYY-MM-DD)',req:1},{k:'time',label:'Time (HH:MM)',req:1}]}
+   cols={[['date','Date'],['time','Time'],['by','Booked by',s=>s.by?name(s.by):'Available']]}
+   extra={s=>s.by&&<button className="btn2 mr-1" onClick={()=>setDb(d=>({...d,slots:d.slots.map(x=>x.id===s.id?{...x,by:null}:x)}))}>Cancel booking</button>}/></>;
+}
+const avg=a=>Math.round(a.reduce((x,y)=>x+y,0)/a.length);
+
+/* ---------- student pages ---------- */
+const S={
+ dashboard(){const {db,user}=useC();const next=db.slots.find(s=>s.by===user.id);
+  return <><Title>Welcome back, {user.name.split(' ')[0]}</Title>
+   <div className="grid sm:grid-cols-2 gap-3 mb-4"><div className="card"><div className="muted text-sm mb-2">Overall progress</div><div className="text-2xl font-semibold text-red-600 mb-2">{avg(user.scores)}%</div><Progress v={avg(user.scores)}/></div>
+   <div className="card"><div className="muted text-sm mb-1">Upcoming mock test</div>{next?<div className="font-medium">{next.date} at {next.time}</div>:<div className="muted">No booking yet. Visit Mock Test Booking.</div>}</div></div>
+   <ModuleCards scores={user.scores}/><h2 className="font-semibold mt-6 mb-2">Recently accessed</h2>
+   {db.resources.length?<div className="grid sm:grid-cols-3 gap-3">{db.resources.slice(0,3).map(r=><div key={r.id} className="card text-sm"><b>{r.title}</b><div className="muted">{r.module} · {r.type}</div></div>)}</div>:<Empty text="No resources viewed yet."/>}</>},
+ resources(){const {db,setDb}=useC();const tog=id=>setDb(d=>({...d,bookmarks:d.bookmarks.includes(id)?d.bookmarks.filter(b=>b!==id):[...d.bookmarks,id]}));
+  return <><Title>IELTS Resources</Title>{MODS.map(m=>{const rs=db.resources.filter(r=>r.module===m);return <section key={m} className="mb-5"><h2 className="font-semibold mb-2">{m}</h2>
+   {rs.length?<div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">{rs.map(r=><div key={r.id} className="card"><div className="soft rounded h-16 mb-2 flex items-center justify-center text-sm muted">{r.type} placeholder</div><div className="font-medium text-sm">{r.title}</div><button className="btn2 mt-2" onClick={()=>tog(r.id)}>{db.bookmarks.includes(r.id)?'Remove bookmark':'Bookmark'}</button></div>)}</div>:<Empty text={'No '+m+' resources yet.'}/>}</section>})}</>},
+ tests(){const {db}=useC();return <><Title>Practice Tests</Title>{MODS.map(m=>{const ts=db.tests.filter(t=>t.module===m);return <section key={m} className="mb-4"><h2 className="font-semibold mb-2">{m}</h2>
+  {ts.length?ts.map(t=><div key={t.id} className="card mb-2 flex justify-between items-center"><div><div className="font-medium text-sm">{t.title}</div><div className="muted text-xs">{t.duration} minutes</div></div><button className="btn" onClick={()=>alert('Demo: test player will be added later.')}>Start</button></div>):<Empty text="No tests available."/>}</section>})}</>},
+ booking(){const {db,setDb,user}=useC();const [msg,setMsg]=useState('');
+  const book=id=>setDb(d=>{const s=d.slots.find(x=>x.id===id);if(!s||s.by){setMsg('That slot was just taken.');return d}setMsg('Booked successfully.');return {...d,slots:d.slots.map(x=>x.id===id?{...x,by:user.id}:x)}});
+  const cancel=id=>setDb(d=>({...d,slots:d.slots.map(x=>x.id===id?{...x,by:null}:x)}));
+  return <><Title>Mock Test Booking</Title>{msg&&<div className="soft card mb-3 text-sm">{msg}</div>}
+   {db.slots.length?<div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">{db.slots.map(s=><div key={s.id} className="card"><div className="font-medium">{s.date}</div><div className="muted text-sm mb-2">{s.time}</div>
+    {s.by===user.id?<button className="btn2" onClick={()=>cancel(s.id)}>Cancel my booking</button>:s.by?<span className="muted text-sm">Booked</span>:<button className="btn" onClick={()=>book(s.id)}>Book slot</button>}</div>)}</div>:<Empty text="No slots available."/>}</>},
+ plan(){const {db,setDb}=useC();const done=db.tasks.filter(t=>t.done).length;
+  return <><Title>My Study Plan</Title><div className="card mb-3"><div className="text-sm mb-2">{done} of {db.tasks.length} tasks complete</div><Progress v={db.tasks.length?done/db.tasks.length*100:0}/></div>
+   {db.tasks.length?db.tasks.map(t=><label key={t.id} className="card mb-2 flex items-center gap-3 text-sm cursor-pointer"><input type="checkbox" checked={t.done} onChange={()=>setDb(d=>({...d,tasks:d.tasks.map(x=>x.id===t.id?{...x,done:!x.done}:x)}))}/><span className={t.done?'line-through muted':''}>{t.title}</span><span className="ml-auto muted">{t.module}</span></label>):<Empty text="No tasks in your plan."/>}</>},
+ bookmarks(){const {db,setDb}=useC();const rs=db.resources.filter(r=>db.bookmarks.includes(r.id));
+  return <><Title>My Bookmarks</Title>{rs.length?rs.map(r=><div key={r.id} className="card mb-2 flex justify-between items-center text-sm"><span><b>{r.title}</b> <span className="muted">· {r.module}</span></span><button className="btn2" onClick={()=>setDb(d=>({...d,bookmarks:d.bookmarks.filter(b=>b!==r.id)}))}>Remove</button></div>):<Empty text="You have no bookmarks yet."/>}</>},
+ profile:Profile};
+
+/* ---------- teacher pages ---------- */
+const students=db=>db.users.filter(u=>u.role==='student');
+const T={
+ dashboard(){const {db}=useC();return <><Title>Teacher Dashboard</Title><div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+  <Stat label="Total students" value={students(db).length}/><Stat label="Learning resources" value={db.resources.length}/><Stat label="Upcoming mock tests" value={db.slots.length}/><Stat label="Booked slots" value={db.slots.filter(s=>s.by).length}/></div>
+  <h2 className="font-semibold mb-2">Recent student activity</h2>{students(db).slice(0,4).map(s=><div key={s.id} className="card mb-2 text-sm">{s.name} <span className="muted">· average {avg(s.scores)}%</span></div>)}</>},
+ resources:ResourcesCrud,tests:TestsCrud,mocks:()=><Bookings/>,
+ students(){const {db}=useC();return <><Title>Student List</Title><Crud readOnly items={students(db)} onSave={()=>{}} onDelete={()=>{}} cols={[['name','Name'],['email','Email'],['active','Status',u=>u.active?'Active':'Inactive']]} fields={[]}/></>},
+ performance(){const {db}=useC();const ss=students(db);return <><Title>Student Performance</Title>{ss.length?ss.map(s=><div key={s.id} className="card mb-3"><div className="font-medium mb-2">{s.name}</div><ModuleCards scores={s.scores}/></div>):<Empty text="No students yet."/>}</>},
+ profile:Profile};
+
+/* ---------- admin pages ---------- */
+function BarChart({title,data}){const max=Math.max(1,...data.map(d=>d[1]));return <div className="card"><div className="font-semibold text-sm mb-3">{title}</div>{data.map(([l,v])=><div key={l} className="mb-2 text-xs"><div className="flex justify-between"><span>{l}</span><span>{v}</span></div><Progress v={v/max*100}/></div>)}</div>}
+function SettingsPage(){const {db,setDb}=useC();const [f,setF]=useState(db.site),[err,setErr]=useState({}),[ok,setOk]=useState(false);
+ const submit=e=>{e.preventDefault();const er={};if(!f.name.trim())er.name='Required';if(!/^\S+@\S+\.\S+$/.test(f.email))er.email='Enter a valid email';setErr(er);setOk(false);if(Object.keys(er).length)return;setDb(d=>({...d,site:f}));setOk(true)};
+ return <><Title>Settings</Title><form onSubmit={submit} className="card max-w-md grid gap-3">
+  {[['name','Site name'],['email','Support email']].map(([k,l])=><label key={k} className="text-sm">{l}<input className="inp mt-1" value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})}/>{err[k]&&<span className="text-red-600 text-xs">{err[k]}</span>}</label>)}
+  <label className="text-sm flex gap-2"><input type="checkbox" checked={f.reg} onChange={e=>setF({...f,reg:e.target.checked})}/>Allow new student registration</label>
+  <div><button className="btn">Save settings</button>{ok&&<span className="ml-3 text-sm text-red-600">Saved</span>}</div></form></>}
+const A={
+ dashboard(){const {db}=useC();return <><Title>Admin Dashboard</Title><div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+  <Stat label="Registered students" value={students(db).length}/><Stat label="Teachers" value={db.users.filter(u=>u.role==='teacher').length}/><Stat label="Learning resources" value={db.resources.length}/><Stat label="Mock test bookings" value={db.slots.filter(s=>s.by).length}/></div>
+  <h2 className="font-semibold mb-2">Recent activity</h2>{['New student account created','Resource added to Listening','Mock test slot booked'].map(a=><div key={a} className="card mb-2 text-sm">{a}</div>)}</>},
+ users:()=><UsersCrud title="User Management"/>,teachers:()=><UsersCrud role="teacher" title="Teacher Management"/>,students:()=><UsersCrud role="student" title="Student Management"/>,
+ resources:ResourcesCrud,mocks:()=><Bookings admin/>,
+ reports(){const {db}=useC();const ss=students(db);return <><Title>Reports &amp; Analytics</Title><div className="grid md:grid-cols-2 gap-3">
+  <BarChart title="Average score by module (%)" data={MODS.map((m,i)=>[m,ss.length?avg(ss.map(s=>s.scores[i])):0])}/>
+  <BarChart title="Resources by module" data={MODS.map(m=>[m,db.resources.filter(r=>r.module===m).length])}/>
+  <BarChart title="Users by role" data={['student','teacher','admin'].map(r=>[r,db.users.filter(u=>u.role===r).length])}/>
+  <BarChart title="Mock slots" data={[['Booked',db.slots.filter(s=>s.by).length],['Available',db.slots.filter(s=>!s.by).length]]}/></div></>},
+ settings:SettingsPage};
+const PAGES={student:S,teacher:T,admin:A};
+
+/* ---------- auth + layout ---------- */
+function PwInput({value,onChange,placeholder,autoComplete}){
+ const [show,setShow]=useState(false);
+ return <div className="relative"><input className="inp pr-16" type={show?'text':'password'} placeholder={placeholder} autoComplete={autoComplete} value={value} onChange={onChange}/><button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-red-600" onClick={()=>setShow(!show)}>{show?'Hide':'Show'}</button></div>;
+}
+const EMAIL_RE=/^\S+@\S+\.\S+$/;
+const FieldErr=({e})=>e?<span className="text-red-600 text-xs">{e}</span>:null;
+function AuthCard({sub,children}){return <div className="min-h-screen flex items-center justify-center p-4"><div className="card w-full max-w-sm"><div className="text-center mb-5"><div className="text-2xl font-bold text-red-600">IELTS Odyssey</div><div className="muted text-sm">{sub}</div></div>{children}</div></div>}
+const Notice=({n})=>n?<div className={(n.t==='ok'?'soft ':'')+'rounded p-3 mb-3 text-sm '+(n.t==='err'?'text-red-600':'')}>{n.m}</div>:null;
+function Login({go,notice,onAuth}){
+ const [f,setF]=useState({email:'',password:''}),[err,setErr]=useState({}),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false);
+ const submit=async e=>{e.preventDefault();const er={};
+  if(!EMAIL_RE.test(f.email.trim()))er.email='Enter a valid email address';
+  if(!f.password)er.password='Enter your password';
+  setErr(er);setMsg('');if(Object.keys(er).length)return;
+  setBusy(true);
+  try{const r=await authApi.login({email:f.email.trim(),password:f.password});onAuth(r.user)}
+  catch(x){setMsg(x.message);setBusy(false)}};
+ return <AuthCard sub="Sign in to continue"><Notice n={notice}/>
+  <form onSubmit={submit} className="grid gap-3" noValidate>
+   <label className="text-sm">Email address<input className="inp mt-1" type="email" autoComplete="email" value={f.email} onChange={e=>setF({...f,email:e.target.value})}/><FieldErr e={err.email}/></label>
+   <label className="text-sm">Password<div className="mt-1"><PwInput autoComplete="current-password" value={f.password} onChange={e=>setF({...f,password:e.target.value})}/></div><FieldErr e={err.password}/></label>
+   {msg&&<div className="text-red-600 text-sm">{msg}</div>}
+   <button className="btn py-2" disabled={busy}>{busy?'Logging in…':'Login'}</button></form>
+  <p className="text-sm text-center mt-4 muted">Don’t have an account? <a href="#signup" className="text-red-600 font-medium">Sign Up</a></p></AuthCard>;
+}
+function Signup({go,onDone}){
+ const [f,setF]=useState({fullName:'',email:'',password:'',confirmPassword:''}),[err,setErr]=useState({}),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false);
+ const submit=async e=>{e.preventDefault();const er={};
+  if(!f.fullName.trim())er.fullName='Full name is required';
+  if(!f.email.trim())er.email='Email is required';else if(!EMAIL_RE.test(f.email.trim()))er.email='Enter a valid email address';
+  if(!f.password)er.password='Password is required';else if(f.password.length<8||!/[A-Za-z]/.test(f.password)||!/\d/.test(f.password))er.password='Use at least 8 characters with a letter and a number';
+  if(!f.confirmPassword)er.confirmPassword='Please confirm your password';else if(f.confirmPassword!==f.password)er.confirmPassword='Passwords do not match';
+  setErr(er);setMsg('');if(Object.keys(er).length)return;
+  setBusy(true);
+  try{await authApi.register({...f,fullName:f.fullName.trim(),email:f.email.trim()});onDone()}
+  catch(x){setErr(x.errors||{});setMsg(x.message);setBusy(false)}};
+ const row=(k,l,pw,ac)=><label className="text-sm">{l}<div className="mt-1">{pw?<PwInput autoComplete={ac} value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})}/>:<input className="inp" type={k==='email'?'email':'text'} autoComplete={ac} value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})}/>}</div><FieldErr e={err[k]}/></label>;
+ return <AuthCard sub="Create your student account">
+  <form onSubmit={submit} className="grid gap-3" noValidate>
+   {row('fullName','Full name',0,'name')}{row('email','Email address',0,'email')}{row('password','Password',1,'new-password')}{row('confirmPassword','Confirm password',1,'new-password')}
+   {msg&&<div className="text-red-600 text-sm">{msg}</div>}
+   <button className="btn py-2" disabled={busy}>{busy?'Creating account…':'Sign Up'}</button></form>
+  <p className="text-sm text-center mt-4 muted">Already have an account? <a href="#login" className="text-red-600 font-medium">Login</a></p></AuthCard>;
+}
+function App(){
+ const [db,setDb]=useState(seed),[apiUser,setApiUser]=useState(null),[extra,setExtra]=useState({}),[ready,setReady]=useState(false),[notice,setNotice]=useState(null),[hash,setHash]=useState(location.hash.slice(1));
+ const go=r=>{location.hash=r};
+ useEffect(()=>{const h=()=>setHash(location.hash.slice(1));addEventListener('hashchange',h);return()=>removeEventListener('hashchange',h)},[]);
+ const dropSession=n=>{setApiUser(null);setExtra({});setNotice(n||null);go('login')};
+ useEffect(()=>{onUnauthorized=m=>dropSession({t:'err',m:m||'Your session has expired. Please log in again.'})});
+ useEffect(()=>{authApi.me(false).then(r=>setApiUser(r.user)).catch(()=>{}).finally(()=>setReady(true))},[]);
+ useEffect(()=>{if(apiUser)authApi.me().catch(()=>{})},[hash]); // re-checks the session on every page change
+ const user=apiUser&&{scores:[0,0,0,0],target:'',...apiUser,...extra};
+ const [role,view]=hash.split('-');const valid=user&&role===user.role&&NAV[role].some(n=>n[0]===view);
+ useEffect(()=>{if(!ready)return;if(!user){if(hash!=='login'&&hash!=='signup')go('login')}else if(!valid)go(user.role+'-dashboard')},[hash,ready,apiUser]);
+ const onAuth=u=>{setApiUser(u);setNotice(null);go(u.role+'-dashboard')};
+ const logout=async()=>{try{await authApi.logout()}catch(e){}dropSession({t:'ok',m:'You have been logged out.'})};
+ if(!ready)return <div className="min-h-screen flex items-center justify-center muted">Loading…</div>;
+ if(!user)return hash==='signup'?<Signup go={go} onDone={()=>{setNotice({t:'ok',m:'Account created successfully. Please log in.'});go('login')}}/>:<Login go={go} notice={notice} onAuth={onAuth}/>;
+ if(!valid)return null;
+ const Page=PAGES[role][view];
+ return <Ctx.Provider value={{db,setDb,user,patchUser:p=>setExtra(e=>({...e,...p}))}}><Shell user={user} view={view} go={go} logout={logout}><Page/></Shell></Ctx.Provider>;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
