@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IELTS Odyssey - Trending Resources</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.0/babel.min.js"></script>
+<style>
+:root{--bg:#fafafa;--surface:#fff;--soft:#fef2f2;--line:#e5e7eb;--text:#1f2937;--muted:#6b7280;color-scheme:light;box-sizing:border-box}
+html,body{margin:0}body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.muted{color:var(--muted)}.soft{background:var(--soft)}.line{border-color:var(--line)}
+.btn{background:#dc2626;color:#fff;border-radius:6px;padding:6px 12px;font-size:14px;border:0;cursor:pointer}.btn:hover{background:#b91c1c}
+.btn2{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 12px;font-size:14px;cursor:pointer}.btn2:hover{background:var(--soft)}
+.inp{width:100%;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:14px}.inp:focus{outline:2px solid #dc2626;outline-offset:-1px}
+.nav{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:6px;font-size:14px;background:none;border:0;color:var(--text);cursor:pointer}.nav:hover{background:var(--soft)}.nav.on{background:#dc2626;color:#fff}
+th{text-align:left;font-weight:600;font-size:13px;padding:8px;border-bottom:1px solid var(--line)}td{padding:8px;border-bottom:1px solid var(--line);font-size:14px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bar>i{display:block;height:100%;background:#dc2626}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState}=React;
+const MODS=['All','Listening','Reading','Writing','Speaking'];
+
+const seed={
+ users:[
+  {id:1,name:'Sara Ahmed',email:'student@demo.com',username:'student',pw:'student123',role:'student',active:true},
+  {id:3,name:'Site Admin',email:'admin@demo.com',username:'admin',pw:'admin123',role:'admin',active:true},
+  {id:4,name:'Nabil Hasan',email:'nabil@demo.com',username:'nabil',pw:'demo123',role:'student',active:true},
+  {id:5,name:'Tania Islam',email:'tania@demo.com',username:'tania',pw:'demo123',role:'student',active:true}
+ ],
+ resources:[
+  {id:1,title:'Listening Section Strategies',module:'Listening',type:'Video'},
+  {id:2,title:'Skimming and Scanning Notes',module:'Reading',type:'Notes'},
+  {id:3,title:'Task 2 Essay Structure',module:'Writing',type:'Study material'},
+  {id:4,title:'Part 2 Cue Card Practice',module:'Speaking',type:'Practice'},
+  {id:5,title:'Map Labelling Drills',module:'Listening',type:'Practice'}
+ ],
+ bookmarks:[
+  {userId:1,resId:3},{userId:4,resId:3},{userId:5,resId:3},
+  {userId:1,resId:1},{userId:4,resId:1},
+  {userId:5,resId:2},{userId:4,resId:2},
+  {userId:5,resId:4}
+ ]
+};
+
+function Login({onLogin}){
+ const [id,setId]=useState(''),[pw,setPw]=useState(''),[err,setErr]=useState('');
+ const submit=e=>{e.preventDefault();if(!id.trim()||!pw)return setErr('Enter your email or username and password.');if(!onLogin(id.trim(),pw))setErr('Invalid credentials.')};
+ return <div className="min-h-screen flex items-center justify-center p-4"><div className="card w-full max-w-sm">
+  <div className="text-center mb-5"><div className="text-2xl font-bold text-red-600">IELTS Odyssey</div><div className="muted text-sm">Sign in to continue</div></div>
+  <form onSubmit={submit} className="grid gap-3"><input className="inp" placeholder="Email or username" value={id} onChange={e=>setId(e.target.value)}/><input className="inp" type="password" placeholder="Password" value={pw} onChange={e=>setPw(e.target.value)}/>
+  {err&&<div className="text-red-600 text-sm">{err}</div>}<button className="btn py-2">Login</button></form>
+  <div className="soft rounded p-3 mt-4 text-xs muted">Demo accounts:<br/>student@demo.com / student123<br/>nabil@demo.com / demo123<br/>tania@demo.com / demo123<br/>admin@demo.com / admin123</div></div></div>;
+}
+
+function App(){
+ const [db,setDb]=useState(seed);
+ const [uid,setUid]=useState(()=>{try{return +sessionStorage.getItem('uid')||null}catch(e){return null}});
+ const [view,setView]=useState('leaderboard');
+ const [mod,setMod]=useState('All');
+
+ const user=db.users.find(u=>u.id===uid&&u.active);
+ const login=(id,pw)=>{const u=db.users.find(x=>(x.email===id||x.username===id)&&x.pw===pw&&x.active);if(!u)return false;try{sessionStorage.setItem('uid',u.id)}catch(e){}setUid(u.id);return true};
+ const logout=()=>{try{sessionStorage.removeItem('uid')}catch(e){}setUid(null)};
+
+ if(!user)return <Login onLogin={login}/>;
+
+ const isBookmarked=resId=>db.bookmarks.some(b=>b.userId===user.id&&b.resId===resId);
+ const toggleBookmark=resId=>setDb(d=>({
+  ...d,
+  bookmarks:isBookmarked(resId)
+   ?d.bookmarks.filter(b=>!(b.userId===user.id&&b.resId===resId))
+   :[...d.bookmarks,{userId:user.id,resId}]
+ }));
+
+ const ranked=[...db.resources]
+  .map(r=>({...r,count:db.bookmarks.filter(b=>b.resId===r.id).length}))
+  .sort((a,b)=>b.count-a.count || a.id-b.id)
+  .slice(0,5);
+ const maxCount=Math.max(1,...ranked.map(r=>r.count));
+
+ const filtered=mod==='All'?db.resources:db.resources.filter(r=>r.module===mod);
+ const saved=db.resources.filter(r=>isBookmarked(r.id));
+
+ return <div className="min-h-screen md:flex">
+  <aside className="md:w-60 shrink-0 p-3 border-r line md:min-h-screen" style={{background:'var(--surface)'}}>
+   <div className="text-xl font-bold text-red-600 px-2 mb-1">IELTS Odyssey</div>
+   <div className="muted text-xs px-2 mb-4 capitalize">{user.role} · {user.name}</div>
+   <nav className="grid gap-1">
+    <button className={'nav '+(view==='leaderboard'?'on':'')} onClick={()=>setView('leaderboard')}>Trending Leaderboard</button>
+    <button className={'nav '+(view==='resources'?'on':'')} onClick={()=>setView('resources')}>IELTS Resources</button>
+    <button className={'nav '+(view==='bookmarks'?'on':'')} onClick={()=>setView('bookmarks')}>My Bookmarks ({saved.length})</button>
+    <button className="nav" onClick={logout}>Logout</button>
+   </nav>
+  </aside>
+
+  <main className="flex-1 p-4 md:p-6 max-w-5xl w-full">
+   {view==='leaderboard'&&<>
+    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+     <h1 className="text-xl font-semibold">Trending Resources Leaderboard</h1>
+     <button className="btn" onClick={()=>setView('resources')}>Browse Resources</button>
+    </div>
+
+    <div className="grid grid-cols-3 gap-3 mb-5">
+     <div className="card"><div className="muted text-sm">Total Resources</div><div className="text-2xl font-semibold text-red-600">{db.resources.length}</div></div>
+     <div className="card"><div className="muted text-sm">Total Bookmarks</div><div className="text-2xl font-semibold text-red-600">{db.bookmarks.length}</div></div>
+     <div className="card"><div className="muted text-sm">Most Popular</div><div className="text-sm font-semibold mt-1">{ranked[0]?.title||'-'}</div></div>
+    </div>
+
+    <div className="card overflow-x-auto p-0">
+     <table className="w-full">
+      <thead>
+       <tr>
+        <th className="w-16">Rank</th>
+        <th>Title</th>
+        <th>Module</th>
+        <th>Type</th>
+        <th>Bookmarks</th>
+        <th className="w-32">Popularity</th>
+        {user.role==='student'&&<th></th>}
+       </tr>
+      </thead>
+      <tbody>
+       {ranked.map((r,idx)=><tr key={r.id}>
+        <td><span className={'inline-block px-2 py-0.5 rounded text-xs font-semibold '+(idx===0?'bg-red-600 text-white':'soft text-red-700')}>#{idx+1}</span></td>
+        <td className="font-medium">{r.title}</td>
+        <td>{r.module}</td>
+        <td className="muted">{r.type}</td>
+        <td><b>{r.count}</b></td>
+        <td><Progress v={(r.count/maxCount)*100}/></td>
+        {user.role==='student'&&<td className="text-right"><button className="btn2 text-xs" onClick={()=>toggleBookmark(r.id)}>{isBookmarked(r.id)?'Bookmarked':'Bookmark'}</button></td>}
+       </tr>)}
+      </tbody>
+     </table>
+    </div>
+   </>}
+
+   {view==='resources'&&<>
+    <h1 className="text-xl font-semibold mb-3">IELTS Resources</h1>
+    <div className="flex flex-wrap gap-2 mb-4">
+     {MODS.map(m=><button key={m} className={mod===m?'btn':'btn2'} onClick={()=>setMod(m)}>{m}</button>)}
+    </div>
+    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+     {filtered.map(r=>{
+      const total=db.bookmarks.filter(b=>b.resId===r.id).length;
+      return <div key={r.id} className="card">
+       <div className="soft rounded h-16 mb-2 flex items-center justify-center text-sm muted">{r.type} placeholder</div>
+       <div className="font-medium text-sm">{r.title}</div>
+       <div className="text-xs muted mt-1">{r.module} · {total} bookmarks</div>
+       {user.role==='student'&&<button className="btn2 mt-2" onClick={()=>toggleBookmark(r.id)}>{isBookmarked(r.id)?'Remove bookmark':'Bookmark'}</button>}
+      </div>;
+     })}
+    </div>
+   </>}
+
+   {view==='bookmarks'&&<>
+    <h1 className="text-xl font-semibold mb-3">My Bookmarks</h1>
+    {saved.length===0
+     ?<div className="card text-center muted">You have no bookmarks yet.</div>
+     :saved.map(r=><div key={r.id} className="card mb-2 flex justify-between items-center text-sm">
+      <span><b>{r.title}</b> <span className="muted">· {r.module}</span></span>
+      <button className="btn2" onClick={()=>toggleBookmark(r.id)}>Remove</button>
+     </div>)}
+   </>}
+  </main>
+ </div>;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
