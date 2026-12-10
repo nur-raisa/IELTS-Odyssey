@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IELTS Odyssey | Student Dashboard</title>
+  <style>
+    :root {
+      --navy: #142b4a;
+      --navy-2: #1d3b62;
+      --blue: #3978d6;
+      --blue-light: #eaf2ff;
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --text: #1e293b;
+      --muted: #718096;
+      --line: #e6ebf2;
+      --green: #16845b;
+      --green-bg: #e8f7f0;
+      --orange: #b86b12;
+      --orange-bg: #fff4e5;
+      --red: #c34b4b;
+      --shadow: 0 8px 28px rgba(24, 49, 82, .07);
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .app { min-height: 100vh; display: flex; }
+    .sidebar {
+      width: 255px; flex: 0 0 255px; background: var(--navy); color: white;
+      padding: 26px 16px; display: flex; flex-direction: column;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 30px; }
+    .brand-mark {
+      width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px;
+      background: #fff; color: var(--navy); font-weight: 900; font-size: 20px;
+    }
+    .brand strong { display: block; font-size: 17px; letter-spacing: -.3px; }
+    .brand small { color: #b8c9df; font-size: 11px; }
+    .nav-label { color: #91a8c5; text-transform: uppercase; font-size: 10px; letter-spacing: 1.3px; padding: 0 12px 10px; }
+    .nav { display: grid; gap: 7px; }
+    .nav button {
+      border: 0; background: transparent; color: #c9d6e7; text-align: left;
+      border-radius: 10px; padding: 12px; display: flex; align-items: center; gap: 12px;
+      transition: .18s ease; font-size: 13px;
+    }
+    .nav button:hover, .nav button.active { background: #25466e; color: white; }
+    .nav .ico { width: 20px; text-align: center; font-size: 16px; }
+    .sidebar-note {
+      margin-top: auto; padding: 14px; border-radius: 12px; background: #1c3a60;
+      color: #dce8f6; font-size: 11px; line-height: 1.6;
+    }
+    .sidebar-note strong { display: block; color: white; font-size: 12px; margin-bottom: 4px; }
+    .main { min-width: 0; flex: 1; }
+    .topbar {
+      height: 76px; background: rgba(255,255,255,.9); border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between; padding: 0 36px;
+      position: sticky; top: 0; z-index: 5; backdrop-filter: blur(12px);
+    }
+    .topbar h1 { font-size: 17px; margin: 0; }
+    .topbar p { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+    .profile { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 650; }
+    .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--blue-light); color: var(--blue); display: grid; place-items: center; font-weight: 800; }
+    .content { max-width: 1320px; padding: 30px 36px 50px; margin: auto; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .page-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; margin-bottom: 23px; }
+    .page-heading h2 { margin: 0; font-size: 25px; letter-spacing: -.7px; }
+    .page-heading p { color: var(--muted); font-size: 13px; margin: 7px 0 0; }
+    .eyebrow { color: var(--blue); text-transform: uppercase; letter-spacing: 1.4px; font-size: 10px; font-weight: 800; margin-bottom: 8px; }
+    .btn {
+      border: 0; border-radius: 10px; padding: 10px 15px; background: var(--blue); color: white;
+      font-size: 12px; font-weight: 700; box-shadow: 0 4px 10px rgba(57,120,214,.16);
+    }
+    .btn:hover { background: #2d68c0; }
+    .btn.secondary { background: #edf2f8; color: #42536a; box-shadow: none; }
+    .btn.secondary:hover { background: #e1e9f3; }
+    .btn.small { padding: 7px 10px; font-size: 11px; }
+    .grid { display: grid; gap: 17px; }
+    .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 18px; }
+    .two-col { grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); }
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 20px; box-shadow: var(--shadow); min-width: 0;
+    }
+    .stat-card { display: flex; align-items: center; gap: 13px; }
+    .stat-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--blue-light); color: var(--blue); font-size: 19px; }
+    .stat-card small { color: var(--muted); display: block; font-size: 11px; margin-bottom: 5px; }
+    .stat-card strong { font-size: 22px; letter-spacing: -.5px; }
+    .card-title { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 17px; }
+    .card-title h3 { margin: 0; font-size: 14px; }
+    .card-title span { color: var(--muted); font-size: 11px; }
+    .score-highlight { background: linear-gradient(130deg, #17365d, #28588e); color: white; border: 0; }
+    .score-highlight .muted { color: #c6d8ed; }
+    .score-number { font-size: 49px; font-weight: 800; letter-spacing: -2px; line-height: 1; margin: 12px 0 8px; }
+    .score-modules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 22px; }
+    .score-modules div { background: rgba(255,255,255,.11); border-radius: 10px; padding: 10px; }
+    .score-modules small { display: block; color: #c6d8ed; font-size: 10px; }
+    .score-modules b { display: block; margin-top: 4px; font-size: 17px; }
+    .muted { color: var(--muted); }
+    .module-list { display: grid; gap: 15px; }
+    .module-row { display: grid; grid-template-columns: 85px 1fr 38px; align-items: center; gap: 10px; font-size: 11px; }
+    .bar { height: 8px; background: #edf1f6; border-radius: 99px; overflow: hidden; }
+    .bar > span { display: block; height: 100%; border-radius: inherit; background: var(--blue); }
+    .module-row b { text-align: right; font-size: 11px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 570px; }
+    th { color: var(--muted); font-size: 10px; font-weight: 700; text-align: left; text-transform: uppercase; letter-spacing: .7px; padding: 11px 10px; border-bottom: 1px solid var(--line); }
+    td { font-size: 12px; padding: 13px 10px; border-bottom: 1px solid #eff2f6; vertical-align: middle; }
+    tr:last-child td { border-bottom: 0; }
+    .pill { display: inline-flex; padding: 5px 8px; border-radius: 99px; font-size: 10px; font-weight: 750; }
+    .pill.green { background: var(--green-bg); color: var(--green); }
+    .pill.orange { background: var(--orange-bg); color: var(--orange); }
+    .pill.blue { background: var(--blue-light); color: var(--blue); }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+    .field { display: grid; gap: 7px; }
+    .field label { color: #536278; font-size: 11px; font-weight: 700; }
+    .field input, .field select {
+      width: 100%; padding: 11px 12px; border: 1px solid #dce3ed; border-radius: 9px;
+      outline: none; background: #fff; color: var(--text); font-size: 12px;
+    }
+    .field input:focus, .field select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(57,120,214,.1); }
+    .form-actions { display: flex; align-items: center; gap: 10px; margin-top: 17px; flex-wrap: wrap; }
+    .result-box { margin-top: 17px; padding: 17px; background: var(--blue-light); border-radius: 12px; display: none; }
+    .result-box.show { display: block; }
+    .result-box strong { color: var(--navy); font-size: 28px; }
+    .result-box p { color: #52657e; font-size: 11px; margin: 5px 0 0; }
+    .filter-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; }
+    .filter-row .field { min-width: 150px; }
+    .filter-row input { min-width: 200px; }
+    .mistake-question { font-weight: 700; color: var(--navy); }
+    .answer-line { color: var(--muted); font-size: 11px; margin-top: 4px; }
+    .answer-line .correct { color: var(--green); font-weight: 700; }
+    .gap-list { display: grid; gap: 17px; }
+    .gap-item { display: grid; gap: 8px; }
+    .gap-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+    .gap-track { height: 12px; border-radius: 99px; background: #edf1f6; overflow: hidden; position: relative; }
+    .gap-current { height: 100%; background: var(--blue); border-radius: 99px; }
+    .gap-caption { display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; }
+    .insight { background: #fff7e9; border: 1px solid #f5e5c8; padding: 14px; border-radius: 12px; color: #81531c; font-size: 12px; line-height: 1.6; }
+    .empty { text-align: center; color: var(--muted); padding: 28px 10px; font-size: 12px; }
+    .toast { position: fixed; right: 22px; bottom: 22px; background: #17365d; color: white; padding: 12px 16px; border-radius: 10px; font-size: 12px; box-shadow: var(--shadow); opacity: 0; transform: translateY(10px); transition: .2s; pointer-events: none; z-index: 20; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .mobile-menu { display: none; border: 0; background: transparent; font-size: 21px; color: var(--navy); }
+    @media (max-width: 1000px) {
+      .stats { grid-template-columns: repeat(2,1fr); }
+      .two-col { grid-template-columns: 1fr; }
+      .content { padding: 25px 22px 40px; }
+      .topbar { padding: 0 22px; }
+    }
+    @media (max-width: 700px) {
+      .app { display: block; }
+      .sidebar { width: 100%; padding: 12px 14px; }
+      .brand { padding: 0 4px; }
+      .brand-mark { width: 34px; height: 34px; }
+      .nav-label, .sidebar-note { display: none; }
+      .nav { display: flex; overflow-x: auto; padding-bottom: 2px; }
+      .nav button { white-space: nowrap; padding: 9px 10px; font-size: 11px; }
+      .nav .ico { width: auto; }
+      .topbar { height: 62px; }
+      .topbar p { display: none; }
+      .content { padding: 22px 14px 35px; }
+      .page-heading { align-items: flex-start; }
+      .page-heading h2 { font-size: 21px; }
+      .stats { gap: 10px; }
+      .card { padding: 15px; }
+      .score-modules { grid-template-columns: repeat(2,1fr); }
+      .form-grid { grid-template-columns: 1fr; }
+      .module-row { grid-template-columns: 75px 1fr 32px; }
+    }
+    @media (max-width: 390px) {
+      .stats { grid-template-columns: 1fr 1fr; }
+      .stat-card { gap: 8px; }
+      .stat-icon { width: 34px; height: 34px; }
+      .stat-card strong { font-size: 18px; }
+      .profile span { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">O</div>
+      <div><strong>IELTS Odyssey</strong><small>YOUR LEARNING JOURNEY</small></div>
+    </div>
+    <div class="nav-label">Workspace</div>
+    <nav class="nav" aria-label="Main navigation">
+      <button class="active" data-page="dashboard"><span class="ico">⌂</span>Dashboard</button>
+      <button data-page="calculator"><span class="ico">▦</span>Band Score Calculator</button>
+      <button data-page="mistakes"><span class="ico">▤</span>Personal Mistake Journal</button>
+      <button data-page="analysis"><span class="ico">▥</span>Target Band Gap Analysis</button>
+    </nav>
+    <div class="sidebar-note"><strong>Keep moving forward.</strong>Small, consistent improvements can make a big difference in your IELTS preparation.</div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div><h1 id="top-title">Student Dashboard</h1><p>Your IELTS progress at a glance</p></div>
+      <div class="profile"><div class="avatar">S</div><span>Student Account</span></div>
+    </header>
+
+    <div class="content">
+      <!-- DASHBOARD -->
+      <section class="page active" id="dashboard">
+        <div class="page-heading">
+          <div><div class="eyebrow">Overview</div><h2>Welcome back, Student!</h2><p>Review your scores, mistakes, and progress toward your target band.</p></div>
+          <button class="btn" onclick="showPage('calculator')">＋ Calculate band score</button>
+        </div>
+        <div class="grid stats">
+          <div class="card stat-card"><div class="stat-icon">◎</div><div><small>Latest overall band</small><strong id="stat-overall">7.0</strong></div></div>
+          <div class="card stat-card"><div class="stat-icon">⚑</div><div><small>Target band</small><strong id="stat-target">8.0</strong></div></div>
+          <div class="card stat-card"><div class="stat-icon">✎</div><div><small>Unresolved mistakes</small><strong id="stat-unresolved">2</strong></div></div>
+          <div class="card stat-card"><div class="stat-icon">↗</div><div><small>Reviewed mistakes</small><strong id="stat-reviewed">2</strong></div></div>
+        </div>
+        <div class="grid two-col">
+          <div class="card score-highlight">
+            <div class="card-title"><h3>Latest IELTS performance</h3><span class="muted">Most recent calculation</span></div>
+            <div class="muted" style="font-size:11px">Overall band score</div>
+            <div class="score-number" id="dashboard-overall">7.0</div>
+            <div class="muted" style="font-size:11px">Based on your four module scores</div>
+            <div class="score-modules" id="dashboard-module-scores"></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><h3>Progress toward target</h3><span>Module scores</span></div>
+            <div class="module-list" id="dashboard-bars"></div>
+            <div style="margin-top:18px" class="insight" id="dashboard-insight">Your progress summary will appear here.</div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:17px">
+          <div class="card-title"><h3>Recent score history</h3><button class="btn secondary small" onclick="showPage('calculator')">View calculator</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Listening</th><th>Reading</th><th>Writing</th><th>Speaking</th><th>Overall</th></tr></thead><tbody id="dashboard-history"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- CALCULATOR -->
+      <section class="page" id="calculator">
+        <div class="page-heading"><div><div class="eyebrow">Member 2 · Feature 01</div><h2>Overall Band Score Calculator</h2><p>Enter your four module scores to calculate your IELTS overall band score.</p></div></div>
+        <div class="grid two-col">
+          <div class="card">
+            <div class="card-title"><h3>Enter your module scores</h3><span>Band range: 0–9</span></div>
+            <form id="score-form">
+              <div class="form-grid">
+                <div class="field"><label for="listening">Listening</label><input id="listening" type="number" min="0" max="9" step=".5" value="7.5" required></div>
+                <div class="field"><label for="reading">Reading</label><input id="reading" type="number" min="0" max="9" step=".5" value="7" required></div>
+                <div class="field"><label for="writing">Writing</label><input id="writing" type="number" min="0" max="9" step=".5" value="6.5" required></div>
+                <div class="field"><label for="speaking">Speaking</label><input id="speaking" type="number" min="0" max="9" step=".5" value="7" required></div>
+              </div>
+              <div class="form-actions"><button class="btn" type="submit">Calculate overall band</button><button class="btn secondary" type="reset">Reset values</button></div>
+            </form>
+            <div class="result-box" id="score-result" aria-live="polite">
+              <div class="muted" style="font-size:11px;font-weight:700">YOUR OVERALL IELTS BAND SCORE</div>
+              <strong id="calculated-score">7.0</strong>
+              <p id="calculation-explanation">Your result is calculated from the average of the four module scores.</p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title"><h3>How the calculation works</h3></div>
+            <p class="muted" style="font-size:12px;line-height:1.8;margin-top:0">The overall IELTS band score is the average of Listening, Reading, Writing, and Speaking. The average is rounded to the nearest whole or half band according to IELTS rounding rules.</p>
+            <div class="insight"><strong>Example:</strong> If your four scores add up to 28, the average is 7.0, so your overall band is 7.0.</div>
+            <div style="margin-top:20px" class="card-title"><h3>Score history</h3><span>Saved on this device</span></div>
+            <div class="table-wrap"><table style="min-width:0"><thead><tr><th>Date</th><th>Module scores</th><th>Overall</th></tr></thead><tbody id="calculator-history"></tbody></table></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MISTAKES -->
+      <section class="page" id="mistakes">
+        <div class="page-heading">
+          <div><div class="eyebrow">Member 2 · Feature 02</div><h2>Personal Mistake Journal</h2><p>Keep track of incorrect answers and turn them into learning opportunities.</p></div>
+          <button class="btn" onclick="openMistakeForm()">＋ Add mistake</button>
+        </div>
+        <div class="grid stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+          <div class="card stat-card"><div class="stat-icon">▤</div><div><small>Total mistakes</small><strong id="mistake-total">4</strong></div></div>
+          <div class="card stat-card"><div class="stat-icon">◷</div><div><small>Unresolved</small><strong id="mistake-open">2</strong></div></div>
+          <div class="card stat-card"><div class="stat-icon">✓</div><div><small>Reviewed</small><strong id="mistake-done">2</strong></div></div>
+        </div>
+        <div class="card" style="margin-top:17px">
+          <div class="card-title"><h3>Your recorded mistakes</h3><span id="mistake-count-label">4 records</span></div>
+          <div class="filter-row">
+            <div class="field"><label for="module-filter">IELTS module</label><select id="module-filter"><option value="all">All modules</option><option>Listening</option><option>Reading</option><option>Writing</option><option>Speaking</option></select></div>
+            <div class="field"><label for="status-filter">Review status</label><select id="status-filter"><option value="all">All statuses</option><option value="Unresolved">Unresolved</option><option value="Reviewed">Reviewed</option></select></div>
+            <div class="field" style="flex:1"><label for="mistake-search">Search mistakes</label><input id="mistake-search" type="search" placeholder="Search by question or category..."></div>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>Question / mistake</th><th>Module</th><th>Submitted answer</th><th>Correct answer</th><th>Status</th><th>Action</th></tr></thead><tbody id="mistake-table"></tbody></table></div>
+          <div id="mistake-empty" class="empty" style="display:none">No mistakes match your filters.</div>
+        </div>
+        <div class="card" id="mistake-form-card" style="margin-top:17px;display:none">
+          <div class="card-title"><h3>Add a mistake record</h3><button class="btn secondary small" onclick="closeMistakeForm()">Close</button></div>
+          <form id="mistake-form">
+            <div class="form-grid">
+              <div class="field"><label for="m-question">Question / description</label><input id="m-question" required placeholder="Enter the question or a short description"></div>
+              <div class="field"><label for="m-module">IELTS module</label><select id="m-module"><option>Listening</option><option>Reading</option><option>Writing</option><option>Speaking</option></select></div>
+              <div class="field"><label for="m-submitted">Your submitted answer</label><input id="m-submitted" required placeholder="What did you answer?"></div>
+              <div class="field"><label for="m-correct">Correct answer</label><input id="m-correct" required placeholder="What was the correct answer?"></div>
+              <div class="field"><label for="m-category">Mistake category</label><input id="m-category" required placeholder="e.g. Vocabulary, Grammar, Detail"></div>
+            </div>
+            <div class="form-actions"><button class="btn" type="submit">Save mistake</button></div>
+          </form>
+        </div>
+      </section>
+
+      <!-- GAP ANALYSIS -->
+      <section class="page" id="analysis">
+        <div class="page-heading"><div><div class="eyebrow">Member 2 · Feature 03</div><h2>Target Band Gap Analysis</h2><p>Compare your current performance with your desired IELTS band score.</p></div></div>
+        <div class="grid two-col">
+          <div class="card">
+            <div class="card-title"><h3>Your target score</h3><span>Personal goal</span></div>
+            <div class="field" style="max-width:230px"><label for="target-band">Desired overall band score</label><select id="target-band">
+              <option>5.0</option><option>5.5</option><option>6.0</option><option>6.5</option><option>7.0</option><option>7.5</option><option selected>8.0</option><option>8.5</option><option>9.0</option>
+            </select></div>
+            <div class="form-actions"><button class="btn" id="save-target">Save target</button></div>
+            <div style="margin-top:25px" class="card-title"><h3>Current vs. target by module</h3><span>Band score scale: 0–9</span></div>
+            <div class="gap-list" id="gap-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><h3>Progress summary</h3></div>
+            <div style="background:var(--blue-light);border-radius:13px;padding:18px">
+              <div class="muted" style="font-size:11px">CURRENT OVERALL BAND</div>
+              <div style="font-size:39px;font-weight:850;color:var(--navy);margin:4px 0" id="analysis-current">7.0</div>
+              <div class="muted" style="font-size:11px">Target: <strong id="analysis-target" style="color:var(--navy)">8.0</strong></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin:20px 0 8px;font-size:12px"><strong>Overall target progress</strong><strong id="progress-percent">87.5%</strong></div>
+            <div class="bar" style="height:11px"><span id="overall-progress-bar" style="width:87.5%"></span></div>
+            <div class="insight" style="margin-top:22px" id="gap-insight"></div>
+            <div style="margin-top:20px">
+              <div class="card-title"><h3>Priority improvement area</h3></div>
+              <div style="font-size:18px;font-weight:800;color:var(--navy)" id="priority-module">Writing</div>
+              <p class="muted" style="font-size:11px;line-height:1.6;margin-bottom:0" id="priority-description">This module has the largest gap from your target.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+  const STORAGE_KEY = "ieltsOdysseyMember2_v1";
+  const defaultState = {
+    target: 8,
+    scores: { Listening: 7.5, Reading: 7, Writing: 6.5, Speaking: 7 },
+    history: [
+      { date: "2026-11-28", scores: { Listening: 7.5, Reading: 7, Writing: 6.5, Speaking: 7 }, overall: 7 },
+      { date: "2026-11-14", scores: { Listening: 7, Reading: 6.5, Writing: 6, Speaking: 7 }, overall: 6.5 }
+    ],
+    mistakes: [
+      { id: 1, question: "Identify the speaker's main purpose", module: "Listening", submitted: "To describe a new product", correct: "To explain a recent change", category: "Main idea", status: "Unresolved" },
+      { id: 2, question: "Choose the closest meaning of 'substantial'", module: "Reading", submitted: "Temporary", correct: "Considerable", category: "Vocabulary", status: "Reviewed" },
+      { id: 3, question: "Use the correct tense in the response", module: "Writing", submitted: "I have went", correct: "I have gone", category: "Grammar", status: "Unresolved" },
+      { id: 4, question: "Give a more developed answer about a hobby", module: "Speaking", submitted: "A short one-sentence answer", correct: "An extended answer with explanation and example", category: "Answer development", status: "Reviewed" }
+    ]
+  };
+
+  let state = loadState();
+  const moduleNames = ["Listening", "Reading", "Writing", "Speaking"];
+
+  function loadState() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) return { ...structuredClone(defaultState), ...JSON.parse(saved) };
+    } catch (e) { console.warn("Could not load saved data", e); }
+    return structuredClone(defaultState);
+  }
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch (e) { showToast("Could not save data in this browser."); }
+  }
+  function showToast(message) {
+    const toast = document.getElementById("toast");
+    toast.textContent = message;
+    toast.classList.add("show");
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => toast.classList.remove("show"), 2400);
+  }
+  function showPage(page) {
+    document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === page));
+    document.querySelectorAll(".nav button").forEach(b => b.classList.toggle("active", b.dataset.page === page));
+    const titles = { dashboard: "Student Dashboard", calculator: "Band Score Calculator", mistakes: "Personal Mistake Journal", analysis: "Target Band Gap Analysis" };
+    document.getElementById("top-title").textContent = titles[page] || "IELTS Odyssey";
+    if (page === "dashboard") renderDashboard();
+    if (page === "mistakes") renderMistakes();
+    if (page === "analysis") renderAnalysis();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  document.querySelectorAll(".nav button").forEach(btn => btn.addEventListener("click", () => showPage(btn.dataset.page)));
+
+  function roundIELTS(average) {
+    // IELTS overall band rounding: .25 rounds up to the next .5; .75 rounds up to the next whole band.
+    return Math.round(average * 2) / 2;
+  }
+  function getOverall(scores) {
+    const avg = moduleNames.reduce((sum, name) => sum + Number(scores[name]), 0) / 4;
+    return roundIELTS(avg);
+  }
+  function formatBand(n) { return Number(n).toFixed(1); }
+  function dateToday() { return new Date().toISOString().slice(0, 10); }
+
+  document.getElementById("score-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const scores = {};
+    for (const name of moduleNames) {
+      const value = Number(document.getElementById(name.toLowerCase()).value);
+      if (!Number.isFinite(value) || value < 0 || value > 9 || !Number.isInteger(value * 2)) {
+        showToast("Enter valid scores from 0 to 9 in 0.5 increments.");
+        return;
+      }
+      scores[name] = value;
+    }
+    const overall = getOverall(scores);
+    state.scores = scores;
+    state.history.unshift({ date: dateToday(), scores: { ...scores }, overall });
+    state.history = state.history.slice(0, 20);
+    saveState();
+    document.getElementById("calculated-score").textContent = formatBand(overall);
+    const average = moduleNames.reduce((sum, name) => sum + scores[name], 0) / 4;
+    document.getElementById("calculation-explanation").textContent =
+      `Average: ${average.toFixed(2)}. Rounded to the nearest half band: ${formatBand(overall)}. Your result has been saved to your score history.`;
+    document.getElementById("score-result").classList.add("show");
+    renderCalculatorHistory();
+    renderDashboard();
+    renderAnalysis();
+    showToast("Your overall band score has been saved.");
+  });
+
+  document.getElementById("score-form").addEventListener("reset", () => {
+    setTimeout(() => document.getElementById("score-result").classList.remove("show"), 0);
+  });
+
+  function renderCalculatorHistory() {
+    const body = document.getElementById("calculator-history");
+    body.innerHTML = state.history.length ? state.history.slice(0, 5).map(item => `
+      <tr><td>${escapeHTML(item.date)}</td><td>${moduleNames.map(n => formatBand(item.scores[n])).join(" / ")}</td><td><strong>${formatBand(item.overall)}</strong></td></tr>
+    `).join("") : `<tr><td colspan="3" class="empty">No score history yet.</td></tr>`;
+  }
+
+  function renderDashboard() {
+    const overall = getOverall(state.scores);
+    document.getElementById("stat-overall").textContent = formatBand(overall);
+    document.getElementById("stat-target").textContent = formatBand(state.target);
+    document.getElementById("stat-unresolved").textContent = state.mistakes.filter(m => m.status === "Unresolved").length;
+    document.getElementById("stat-reviewed").textContent = state.mistakes.filter(m => m.status === "Reviewed").length;
+    document.getElementById("dashboard-overall").textContent = formatBand(overall);
+    document.getElementById("dashboard-module-scores").innerHTML = moduleNames.map(n => `<div><small>${n}</small><b>${formatBand(state.scores[n])}</b></div>`).join("");
+    document.getElementById("dashboard-bars").innerHTML = moduleNames.map(n => `
+      <div class="module-row"><span>${n}</span><div class="bar"><span style="width:${state.scores[n] / 9 * 100}%"></span></div><b>${formatBand(state.scores[n])}</b></div>
+    `).join("");
+    const weakest = [...moduleNames].sort((a,b) => state.scores[a] - state.scores[b])[0];
+    const gap = Math.max(0, state.target - state.scores[weakest]);
+    document.getElementById("dashboard-insight").textContent = gap > 0
+      ? `${weakest} is currently your lowest-scoring module. It is ${formatBand(gap)} band point(s) below your target, so it may deserve extra practice.`
+      : "All four module scores have reached or exceeded your target. Keep practising to maintain your performance.";
+    document.getElementById("dashboard-history").innerHTML = state.history.slice(0, 5).map(item => `
+      <tr><td>${escapeHTML(item.date)}</td>${moduleNames.map(n => `<td>${formatBand(item.scores[n])}</td>`).join("")}<td><strong>${formatBand(item.overall)}</strong></td></tr>
+    `).join("") || `<tr><td colspan="6" class="empty">No score history yet.</td></tr>`;
+    renderCalculatorHistory();
+  }
+
+  function renderMistakes() {
+    const moduleFilter = document.getElementById("module-filter").value;
+    const statusFilter = document.getElementById("status-filter").value;
+    const query = document.getElementById("mistake-search").value.trim().toLowerCase();
+    const filtered = state.mistakes.filter(m =>
+      (moduleFilter === "all" || m.module === moduleFilter) &&
+      (statusFilter === "all" || m.status === statusFilter) &&
+      [m.question, m.category, m.submitted, m.correct].some(v => v.toLowerCase().includes(query))
+    );
+    document.getElementById("mistake-total").textContent = state.mistakes.length;
+    document.getElementById("mistake-open").textContent = state.mistakes.filter(m => m.status === "Unresolved").length;
+    document.getElementById("mistake-done").textContent = state.mistakes.filter(m => m.status === "Reviewed").length;
+    document.getElementById("mistake-count-label").textContent = `${filtered.length} record${filtered.length === 1 ? "" : "s"}`;
+    document.getElementById("mistake-empty").style.display = filtered.length ? "none" : "block";
+    document.getElementById("mistake-table").innerHTML = filtered.map(m => `
+      <tr>
+        <td><div class="mistake-question">${escapeHTML(m.question)}</div><div class="answer-line">${escapeHTML(m.category)}</div></td>
+        <td>${escapeHTML(m.module)}</td>
+        <td>${escapeHTML(m.submitted)}</td>
+        <td><span style="color:var(--green);font-weight:700">${escapeHTML(m.correct)}</span></td>
+        <td><span class="pill ${m.status === "Reviewed" ? "green" : "orange"}">${m.status}</span></td>
+        <td><button class="btn secondary small" onclick="toggleMistake(${m.id})">${m.status === "Reviewed" ? "Reopen" : "Mark reviewed"}</button></td>
+      </tr>
+    `).join("");
+  }
+  ["module-filter", "status-filter", "mistake-search"].forEach(id => {
+    document.getElementById(id).addEventListener(id === "mistake-search" ? "input" : "change", renderMistakes);
+  });
+  function toggleMistake(id) {
+    const item = state.mistakes.find(m => m.id === id);
+    if (!item) return;
+    item.status = item.status === "Reviewed" ? "Unresolved" : "Reviewed";
+    saveState(); renderMistakes(); renderDashboard();
+    showToast(`Mistake marked as ${item.status.toLowerCase()}.`);
+  }
+  function openMistakeForm() { document.getElementById("mistake-form-card").style.display = "block"; document.getElementById("m-question").focus(); }
+  function closeMistakeForm() { document.getElementById("mistake-form-card").style.display = "none"; }
+  document.getElementById("mistake-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const item = {
+      id: Date.now(),
+      question: document.getElementById("m-question").value.trim(),
+      module: document.getElementById("m-module").value,
+      submitted: document.getElementById("m-submitted").value.trim(),
+      correct: document.getElementById("m-correct").value.trim(),
+      category: document.getElementById("m-category").value.trim(),
+      status: "Unresolved"
+    };
+    if (!item.question || !item.submitted || !item.correct || !item.category) return;
+    state.mistakes.unshift(item);
+    saveState(); e.target.reset(); closeMistakeForm(); renderMistakes(); renderDashboard();
+    showToast("Mistake added to your journal.");
+  });
+
+  document.getElementById("target-band").value = formatBand(state.target);
+  document.getElementById("save-target").addEventListener("click", () => {
+    state.target = Number(document.getElementById("target-band").value);
+    saveState(); renderAnalysis(); renderDashboard();
+    showToast("Your target band score has been updated.");
+  });
+
+  function renderAnalysis() {
+    const overall = getOverall(state.scores);
+    document.getElementById("target-band").value = formatBand(state.target);
+    document.getElementById("analysis-current").textContent = formatBand(overall);
+    document.getElementById("analysis-target").textContent = formatBand(state.target);
+    const percent = Math.min(100, Math.round(overall / state.target * 100));
+    document.getElementById("progress-percent").textContent = `${percent}%`;
+    document.getElementById("overall-progress-bar").style.width = `${percent}%`;
+    document.getElementById("gap-list").innerHTML = moduleNames.map(n => {
+      const gap = Math.max(0, state.target - state.scores[n]);
+      return `<div class="gap-item">
+        <div class="gap-top"><strong>${n}</strong><span>Current <b>${formatBand(state.scores[n])}</b> · Gap <b>${formatBand(gap)}</b></span></div>
+        <div class="gap-track"><div class="gap-current" style="width:${state.scores[n] / 9 * 100}%"></div></div>
+        <div class="gap-caption"><span>0</span><span>Target ${formatBand(state.target)}</span><span>9</span></div>
+      </div>`;
+    }).join("");
+    const ranked = [...moduleNames].sort((a,b) => (state.target - state.scores[b]) - (state.target - state.scores[a]));
+    const priority = ranked[0];
+    const largestGap = Math.max(0, state.target - state.scores[priority]);
+    document.getElementById("priority-module").textContent = largestGap > 0 ? priority : "All modules on target";
+    document.getElementById("priority-description").textContent = largestGap > 0
+      ? `${priority} has the largest gap (${formatBand(largestGap)} band point(s)). Consider giving this module more practice time.`
+      : "All four module scores have reached or exceeded your selected target.";
+    document.getElementById("gap-insight").textContent = overall >= state.target
+      ? `Great work! Your current overall band of ${formatBand(overall)} meets or exceeds your target of ${formatBand(state.target)}.`
+      : `Your current overall band is ${formatBand(overall)}, which is ${formatBand(state.target - overall)} band point(s) below your target. Focus on the modules with the largest gaps.`;
+  }
+
+  function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
+  }
+
+  // Initial page rendering
+  renderDashboard();
+  renderMistakes();
+  renderAnalysis();
+</script>
+</body>
+</html>
