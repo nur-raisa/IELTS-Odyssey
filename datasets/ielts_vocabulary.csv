@@ -1,0 +1,41 @@
+vocabulary_id,word,meaning,example_sentence,synonym,topic,difficulty_level
+1,mitigate,"To make something harmful, unpleasant, or bad less severe or serious.",Coastal wetlands help mitigate the impact of seasonal storm surges.,alleviate,Environment,Upper-Intermediate
+2,ubiquitous,"Present, appearing, or found everywhere.",Contactless digital payments have become ubiquitous in urban retail.,omnipresent,Technology,Advanced
+3,substantial,"Of considerable importance, size, or worth.",The municipality invested a substantial share of its budget in rapid transit.,considerable,Economics,Intermediate
+4,exacerbate,"To make a problem, bad situation, or negative feeling worse.",Unchecked suburban sprawl can exacerbate morning traffic congestion.,aggravate,Urbanization,Upper-Intermediate
+5,feasible,Possible and practical to do easily or conveniently.,Expanding solar microgrids is now economically feasible in rural districts.,viable,Energy,Intermediate
+6,disparity,A great difference or inequality between two groups or levels.,Targeted scholarships aim to narrow the educational disparity between regions.,inequality,Education,Upper-Intermediate
+7,proliferate,To increase rapidly in number or multiply.,Short-form learning platforms have proliferated over the past five years.,multiply,Technology,Advanced
+8,deteriorate,To become progressively worse in quality or condition.,Air quality tends to deteriorate during dry winter months.,decline,Environment,Intermediate
+9,incentivize,To motivate or encourage someone to take a particular action.,Tax rebates incentivize homeowners to install energy-efficient appliances.,encourage,Policy,Upper-Intermediate
+10,resilient,Able to withstand or recover quickly from difficult conditions.,Diverse supply chains make manufacturing firms more resilient to shocks.,adaptable,Economics,Intermediate
+11,fluctuate,To rise and fall irregularly in number or amount.,Global wheat prices continued to fluctuate throughout the decade.,vary,Data Trends,Intermediate
+12,plausible,"Seeming reasonable, credible, or probable.",Shifting work hours is a plausible explanation for lower midday transit demand.,credible,Academic Argument,Upper-Intermediate
+13,detrimental,Tending to cause harm or damage.,Chronic sleep deprivation has a detrimental effect on memory consolidation.,harmful,Health,Intermediate
+14,comprehensive,Complete and including all or nearly all elements or aspects.,The report proposes a comprehensive overhaul of vocational training.,thorough,Education,Intermediate
+15,obsolete,No longer produced or used; out of date.,Rapid software automation has rendered several manual clerical tasks obsolete.,outdated,Work & Automation,Upper-Intermediate
+16,conducive,Making a certain situation or outcome likely or possible.,Quiet green spaces are conducive to sustained concentration.,favorable,Lifestyle,Advanced
+17,pragmatic,Dealing with things sensibly and realistically based on practical considerations.,City planners adopted a pragmatic phased approach to metro construction.,practical,Policy,Upper-Intermediate
+18,stagnate,To cease developing or remain inactive without growth.,Wage growth began to stagnate despite rising productivity.,plateau,Economics,Upper-Intermediate
+19,corroborate,"To confirm or give support to a statement, theory, or finding.",Ice-core samples corroborate satellite records of rising temperatures.,confirm,Research,Advanced
+20,allocate,To distribute resources or duties for a particular purpose.,Governments must allocate sufficient funds to preventive healthcare.,assign,Policy,Beginner
+21,viable,Capable of working successfully and surviving over time.,Electric buses are a viable alternative to diesel fleets.,workable,Urbanization,Intermediate
+22,prevalent,Widespread in a particular area or at a particular time.,Remote collaboration tools are increasingly prevalent in service industries.,widespread,Work & Automation,Intermediate
+23,curb,To restrain or keep in check.,Stricter emissions standards were introduced to curb industrial pollution.,restrain,Environment,Intermediate
+24,ambiguous,Open to more than one interpretation; not having one obvious meaning.,Ambiguous survey questions can distort statistical conclusions.,unclear,Research,Upper-Intermediate
+25,empirical,Based on observation or experience rather than pure theory.,The authors supported their hypothesis with empirical classroom data.,observational,Research,Advanced
+26,sustainable,Able to be maintained at a certain rate or level without depleting resources.,Sustainable fisheries balance annual catch limits with marine recovery.,renewable,Environment,Beginner
+27,bottleneck,A point of congestion or blockage that slows down a process.,Port customs clearance remained the primary bottleneck in export logistics.,constraint,Economics,Intermediate
+28,nuanced,Characterized by subtle shades of meaning or expression.,Part 3 speaking rewards nuanced answers that weigh competing factors.,subtle,Academic Argument,Advanced
+29,catalyst,An event or factor that precipitates rapid change.,Affordable broadband served as a catalyst for small-business e-commerce.,trigger,Technology,Upper-Intermediate
+30,deplete,To use up the supply or resources of something.,Over-extraction can rapidly deplete underground aquifers.,exhaust,Environment,Intermediate
+31,foster,To encourage the development of something desirable.,Group projects foster communication and collaborative problem-solving.,cultivate,Education,Intermediate
+32,inherent,"Existing in something as a permanent, essential, or characteristic attribute.",Every financial investment carries some inherent degree of uncertainty.,intrinsic,Academic Argument,Upper-Intermediate
+33,marginal,Minor and not important; small in degree.,The second policy revision produced only a marginal gain in attendance.,minimal,Data Trends,Intermediate
+34,paradigm,"A typical example, pattern, or underlying framework of something.",Preventive medicine represents a major paradigm shift in public health.,model,Health,Advanced
+35,stringent,"Strict, precise, and exacting.",Food exporters must comply with stringent safety inspections.,rigorous,Policy,Upper-Intermediate
+36,volatile,Liable to change rapidly and unpredictably.,Commodity markets remained volatile throughout the supply disruption.,unstable,Economics,Upper-Intermediate
+37,bolster,"To support, strengthen, or prop up.",Targeted internships help bolster graduate employability.,strengthen,Education,Upper-Intermediate
+38,consensus,General agreement among a group of people.,There is broad scientific consensus on the link between exercise and longevity.,agreement,Research,Intermediate
+39,unprecedented,Never done or known before.,The past decade witnessed unprecedented investment in battery storage.,unparalleled,Technology,Intermediate
+40,versatile,Able to adapt or be adapted to many different functions or activities.,Python is a versatile language used across web backends and data analytics.,adaptable,Technology,Beginner

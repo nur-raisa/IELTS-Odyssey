@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IELTS Odyssey</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.0/babel.min.js"></script>
+<style>
+:root{--bg:#fafafa;--surface:#fff;--soft:#fef2f2;--line:#e5e7eb;--text:#1f2937;--muted:#6b7280;--ok-bg:#ecfdf5;--ok-tx:#047857;--warn-bg:#fffbeb;--warn-tx:#b45309;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1917;--surface:#292524;--soft:#3b1f1f;--line:#44403c;--text:#f5f5f4;--muted:#a8a29e;--ok-bg:#064e3b;--ok-tx:#6ee7b7;--warn-bg:#451a03;--warn-tx:#fcd34d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1c1917;--surface:#292524;--soft:#3b1f1f;--line:#44403c;--text:#f5f5f4;--muted:#a8a29e;--ok-bg:#064e3b;--ok-tx:#6ee7b7;--warn-bg:#451a03;--warn-tx:#fcd34d;color-scheme:dark}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.muted{color:var(--muted)}
+.soft{background:var(--soft)}
+.line{border-color:var(--line)}
+.btn{background:#dc2626;color:#fff;border-radius:6px;padding:7px 13px;font-size:14px;font-weight:500;border:0;cursor:pointer;transition:background .15s}
+.btn:hover{background:#b91c1c}
+.btn:disabled{opacity:.6;cursor:not-allowed}
+.btn2{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 13px;font-size:14px;cursor:pointer;transition:background .15s}
+.btn2:hover{background:var(--soft)}
+.inp{width:100%;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:14px}
+.inp:focus{outline:2px solid #dc2626;outline-offset:-1px}
+.nav{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:6px;font-size:14px;background:none;border:0;color:var(--text);cursor:pointer;transition:background .15s}
+.nav:hover{background:var(--soft)}
+.nav.on{background:#dc2626;color:#fff;font-weight:500}
+th{text-align:left;font-weight:600;font-size:13px;padding:10px 8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;position:relative}
+.bar>i{display:block;height:100%;background:#dc2626;border-radius:4px;transition:width .25s}
+.pill-ok{background:var(--ok-bg);color:var(--ok-tx)}
+.pill-warn{background:var(--warn-bg);color:var(--warn-tx)}
+.pill-bad{background:#dc2626;color:#fff}
+.toast{position:fixed;right:20px;bottom:20px;background:#1f2937;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:50}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useContext,createContext,useCallback}=React;
+const Ctx=createContext();
+const useC=()=>useContext(Ctx);
+const MODS=['Listening','Reading','Writing','Speaking'];
+const DIFFS=['Beginner','Intermediate','Upper-Intermediate','Advanced'];
+const PROFS=['Beginner','Elementary','Intermediate','Upper-Intermediate','Advanced'];
+const RES_TYPES=['Video','PDF','Article','Exercise'];
+const BAND_OPTIONS=['5.0','5.5','6.0','6.5','7.0','7.5','8.0','8.5','9.0'];
+
+const API_BASE=window.IELTS_API_BASE||(location.protocol==='file:'||location.port==='5500'||location.port==='3000'?'http://127.0.0.1:8000':'');
+
+async function api(path,{method='GET',body=null,token=null}={}){
+ const headers={};
+ if(body!==null)headers['Content-Type']='application/json';
+ const t=token||sessionStorage.getItem('ielts_token');
+ if(t)headers['Authorization']='Bearer '+t;
+ let res;
+ try{
+  res=await fetch(API_BASE+path,{method,headers,body:body!==null?JSON.stringify(body):undefined});
+ }catch(e){
+  throw new Error('Cannot reach backend API. Ensure FastAPI is running on '+API_BASE+'.');
+ }
+ if(res.status===204)return null;
+ const data=await res.json().catch(()=>({}));
+ if(!res.ok){
+  const msg=Array.isArray(data.detail)?data.detail.map(x=>x.msg).join(', '):(data.detail||'Request failed ('+res.status+')');
+  const err=new Error(msg);
+  err.status=res.status;
+  throw err;
+ }
+ return data;
+}
+
+const fmtBand=n=>Number(n||0).toFixed(1);
+const retBadge=st=>st==='Dormant'?'pill-bad':st==='At-Risk'?'pill-warn':'pill-ok';
+
+const NAV={
+ student:[
+  ['dashboard','Dashboard'],
+  ['resources','IELTS Resources'],
+  ['leaderboard','Trending Leaderboard'],
+  ['stumble','Practice & Stumble Rate'],
+  ['vocabulary','Vocabulary Bank'],
+  ['calculator','Band Calculator'],
+  ['mistakes','Mistake Journal'],
+  ['gap','Target Band Gap'],
+  ['booking','Mock Test Booking'],
+  ['plan','My Study Plan'],
+  ['activity','My Activity'],
+  ['bookmarks','My Bookmarks'],
+  ['profile','My Profile']
+ ],
+ teacher:[
+  ['dashboard','Dashboard'],
+  ['resources','Manage Resources'],
+  ['questions','Manage Questions'],
+  ['mocks','Mock Test Management'],
+  ['students','Student List'],
+  ['performance','Student Performance'],
+  ['retention','Retention Flags'],
+  ['stumble','Stumble Rate Metrics'],
+  ['profile','My Profile']
+ ],
+ admin:[
+  ['dashboard','Dashboard'],
+  ['users','User Management'],
+  ['teachers','Teacher Management'],
+  ['students','Student Management'],
+  ['resources','Resource Management'],
+  ['leaderboard','Trending Leaderboard'],
+  ['retention','Retention Flags'],
+  ['stumble','Stumble Rate Metrics'],
+  ['mocks','Mock Test Management'],
+  ['reports','Reports & Analytics'],
+  ['settings','Settings']
+ ]
+};
+
+const Stat=({label,value,sub})=><div className="card"><div className="muted text-sm">{label}</div><div className="text-2xl font-semibold text-red-600 mt-1">{value}</div>{sub&&<div className="muted text-xs mt-1">{sub}</div>}</div>;
+const Empty=({text})=><div className="card text-center muted py-8">{text}</div>;
+const Loading=({text='Loading data from database...'})=><div className="card text-center muted py-8 text-sm">{text}</div>;
+const ErrBox=({msg,onRetry})=><div className="soft card text-sm text-red-700 flex flex-wrap items-center justify-between gap-2 mb-4"><span>{msg}</span>{onRetry&&<button className="btn2 text-xs" onClick={onRetry}>Retry</button>}</div>;
+const Title=({children})=><h1 className="text-xl font-semibold mb-4">{children}</h1>;
+const Progress=({v})=><div className="bar"><i style={{width:Math.min(100,Math.max(0,v||0))+'%'}}/></div>;
+
+function ModuleBandCards({sectionScores}){
+ return <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+  {MODS.map(m=>{
+   const val=Number(sectionScores?.[m]||0);
+   return <div key={m} className="card"><div className="flex justify-between text-sm mb-2"><span>{m}</span><b>Band {fmtBand(val)}</b></div><Progress v={(val/9)*100}/></div>;
+  })}
+ </div>;
+}
+
+function BarChart({title,data,maxOverride}){
+ const max=maxOverride||Math.max(1,...data.map(d=>Number(d[1]||0)));
+ return <div className="card"><div className="font-semibold text-sm mb-3">{title}</div>{data.map(([l,v])=><div key={l} className="mb-2 text-xs"><div className="flex justify-between mb-1"><span>{l}</span><b>{v}</b></div><Progress v={(Number(v)/max)*100}/></div>)}</div>;
+}
+
+function StudentDashboard(){
+ const {user,go}=useC();
+ const [data,setData]=useState(null),[trend,setTrend]=useState(null),[err,setErr]=useState('');
+ const load=useCallback(async()=>{
+  setErr('');
+  try{
+   const [an,tr]=await Promise.all([api('/api/analytics/student/me'),api('/api/resources/trending?limit=3')]);
+   setData(an);setTrend(tr);
+  }catch(e){setErr(e.message)}
+ },[]);
+ useEffect(()=>{load()},[load]);
+
+ if(err)return <ErrBox msg={err} onRetry={load}/>;
+ if(!data)return <Loading/>;
+ const topRes=trend?.leaderboard?.[0];
+
+ return <>
+  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+   <h1 className="text-xl font-semibold">Welcome back, {user.full_name.split(' ')[0]}</h1>
+   <button className="btn" onClick={()=>go('student-calculator')}>Calculate band score</button>
+  </div>
+  {data.pending_reminder&&<div className="soft card mb-4 text-sm text-red-700 flex flex-wrap justify-between items-center gap-2"><span>{data.pending_reminder}</span><button className="btn text-xs" onClick={()=>go('student-activity')}>Log activity</button></div>}
+  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+   <Stat label="Latest overall band" value={fmtBand(data.current_overall_band)} sub={`Target: ${fmtBand(data.target_overall_band)} (${data.progress_percent}%)`}/>
+   <Stat label="Practice accuracy" value={data.practice_accuracy+'%'} sub={`${data.practice_total} attempts · ${data.retention_status}`}/>
+   <Stat label="Unresolved mistakes" value={data.unresolved_mistakes} sub={`${data.reviewed_mistakes} reviewed`}/>
+   <div className="card"><div className="muted text-sm mb-1">Upcoming mock test</div>{data.next_mock?<><div className="font-semibold text-sm mt-1">{data.next_mock.test_name}</div><div className="muted text-xs">{data.next_mock.test_date} at {data.next_mock.start_time}</div></>:<div className="muted text-sm mt-1">No upcoming booking.</div>}</div>
+  </div>
+  <ModuleBandCards sectionScores={data.section_scores}/>
+  <div className="grid sm:grid-cols-3 gap-3 mt-5">
+   <div className="card flex items-center justify-between gap-2">
+    <div><div className="muted text-xs">Top Trending Resource</div><div className="font-semibold text-sm mt-1">{topRes?`${topRes.title} (${topRes.bookmark_count})`:'—'}</div></div>
+    <button className="btn2 text-xs shrink-0" onClick={()=>go('student-leaderboard')}>View</button>
+   </div>
+   <div className="card flex items-center justify-between gap-2">
+    <div><div className="muted text-xs">Weakest / Strongest</div><div className="font-semibold text-sm mt-1">{data.weakest_section} / {data.strongest_section}</div></div>
+    <button className="btn2 text-xs shrink-0" onClick={()=>go('student-gap')}>Gap</button>
+   </div>
+   <div className="card flex items-center justify-between gap-2">
+    <div><div className="muted text-xs">Study Plan &amp; Vocab</div><div className="font-semibold text-sm mt-1">{data.tasks_done}/{data.tasks_total} tasks · {data.vocab_saved_count} words</div></div>
+    <button className="btn2 text-xs shrink-0" onClick={()=>go('student-plan')}>Plan</button>
+   </div>
+  </div>
+  <h2 className="font-semibold mt-6 mb-2">Recent band score history</h2>
+  {data.performance_history.length?<div className="card overflow-x-auto p-0"><table className="w-full"><thead><tr><th>Date</th>{MODS.map(m=><th key={m}>{m}</th>)}<th>Overall</th></tr></thead><tbody>
+   {data.performance_history.slice(0,5).map(h=><tr key={h.record_id}><td>{h.test_date}</td><td>{fmtBand(h.listening_score)}</td><td>{fmtBand(h.reading_score)}</td><td>{fmtBand(h.writing_score)}</td><td>{fmtBand(h.speaking_score)}</td><td><b>{fmtBand(h.overall_band)}</b></td></tr>)}
+  </tbody></table></div>:<Empty text="No band score records yet. Use the Band Calculator to record your first attempt."/>}
+ </>;
+}
+
+function StudentResourcesPage(){
+ const {toast}=useC();
+ const [items,setItems]=useState(null),[cat,setCat]=useState('All'),[diff,setDiff]=useState('All'),[rtype,setRtype]=useState('All'),[q,setQ]=useState(''),[err,setErr]=useState('');
+ const load=useCallback(async()=>{
+  setErr('');
+  try{
+   const params=new URLSearchParams();
+   if(cat!=='All')params.set('category',cat);
+   if(diff!=='All')params.set('difficulty_level',diff);
+   if(rtype!=='All')params.set('resource_type',rtype);
+   if(q.trim())params.set('search',q.trim());
+   setItems(await api('/api/resources?'+params.toString()));
+  }catch(e){setErr(e.message)}
+ },[cat,diff,rtype,q]);
+ useEffect(()=>{load()},[load]);
+
+ const toggle=async id=>{
+  try{
+   const res=await api(`/api/resources/${id}/bookmark`,{method:'POST'});
+   toast(res.is_bookmarked?'Resource bookmarked.':'Bookmark removed.');
+   load();
+  }catch(e){toast(e.message)}
+ };
+
+ return <>
+  <Title>IELTS Resources</Title>
+  <div className="card mb-4 grid sm:grid-cols-4 gap-2">
+   <select className="inp" value={cat} onChange={e=>setCat(e.target.value)}><option value="All">All sections</option>{MODS.map(m=><option key={m}>{m}</option>)}</select>
+   <select className="inp" value={diff} onChange={e=>setDiff(e.target.value)}><option value="All">All difficulties</option>{DIFFS.map(d=><option key={d}>{d}</option>)}</select>
+   <select className="inp" value={rtype} onChange={e=>setRtype(e.target.value)}><option value="All">All types</option>{RES_TYPES.map(t=><option key={t}>{t}</option>)}</select>
+   <input className="inp" type="search" placeholder="Search title or topic..." value={q} onChange={e=>setQ(e.target.value)}/>
+  </div>
+  {err&&<ErrBox msg={err} onRetry={load}/>}
+  {!items?<Loading/>:items.length===0?<Empty text="No learning resources match your filters."/>:
+  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+   {items.map(r=><div key={r.resource_id} className="card flex flex-col">
+    <div className="soft rounded px-3 py-2 mb-2 flex justify-between text-xs muted"><span>{r.category} · {r.resource_type}</span><span>{r.estimated_duration} min</span></div>
+    <div className="font-semibold text-sm">{r.title}</div>
+    <div className="text-xs muted mt-1">{r.topic} · {r.difficulty_level}</div>
+    <p className="text-xs muted mt-2 flex-1">{r.description}</p>
+    <div className="flex items-center justify-between gap-2 mt-3 pt-2 border-t line">
+     <span className="text-xs muted">{r.bookmark_count} bookmarks</span>
+     <div className="flex gap-1">
+      <a className="btn2 text-xs no-underline" href={r.resource_url} target="_blank" rel="noreferrer">Open</a>
+      <button className={r.is_bookmarked?'btn text-xs':'btn2 text-xs'} onClick={()=>toggle(r.resource_id)}>{r.is_bookmarked?'Saved':'Bookmark'}</button>
+     </div>
+    </div>
+   </div>)}
+  </div>}
+ </>;
+}
+
+function TrendingLeaderboardPage(){
+ const {user,go,toast}=useC();
+ const [data,setData]=useState(null),[err,setErr]=useState('');
+ const load=useCallback(async()=>{
+  setErr('');
+  try{setData(await api('/api/resources/trending?limit=5'))}catch(e){setErr(e.message)}
+ },[]);
+ useEffect(()=>{load()},[load]);
+
+ const toggle=async id=>{
+  try{
+   const res=await api(`/api/resources/${id}/bookmark`,{method:'POST'});
+   toast(res.is_bookmarked?'Resource bookmarked.':'Bookmark removed.');
+   load();
+  }catch(e){toast(e.message)}
+ };
+
+ if(err)return <ErrBox msg={err} onRetry={load}/>;
+ if(!data)return <Loading/>;
+ const maxCount=Math.max(1,...data.leaderboard.map(r=>r.bookmark_count));
+
+ return <>
+  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+   <h1 className="text-xl font-semibold">Trending Resources Leaderboard</h1>
+   <button className="btn" onClick={()=>go(user.role+'-resources')}>Browse Resources</button>
+  </div>
+  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+   <Stat label="Total Resources" value={data.total_resources}/>
+   <Stat label="Total Bookmarks" value={data.total_bookmarks}/>
+   <div className="card"><div className="muted text-sm">Most Popular</div><div className="text-sm font-semibold mt-2">{data.leaderboard[0]?.title||'—'}</div></div>
+  </div>
+  {data.leaderboard.length===0?<Empty text="No resources found."/>:
+  <div className="card overflow-x-auto p-0">
+   <table className="w-full">
+    <thead><tr><th className="w-16">Rank</th><th>Title</th><th>Section</th><th>Type</th><th>Bookmarks</th><th className="w-36">Popularity</th>{user.role==='student'&&<th></th>}</tr></thead>
+    <tbody>
+     {data.leaderboard.map((r,idx)=><tr key={r.resource_id}>
+      <td><span className={'inline-block px-2 py-0.5 rounded text-xs font-semibold '+(idx===0?'bg-red-600 text-white':'soft text-red-700')}>#{r.rank}</span></td>
+      <td><div className="font-medium">{r.title}</div><div className="text-xs muted">{r.topic}</div></td>
+      <td>{r.category}</td>
+      <td className="muted">{r.resource_type}</td>
+      <td><b>{r.bookmark_count}</b></td>
+      <td><Progress v={(r.bookmark_count/maxCount)*100}/></td>
+      {user.role==='student'&&<td className="text-right"><button className="btn2 text-xs" onClick={()=>toggle(r.resource_id)}>{r.is_bookmarked?'Bookmarked':'Bookmark'}</button></td>}
+     </tr>)}
+    </tbody>
+   </table>
+  </div>}
+ </>;
+}
+
+function BookmarksPage(){
+ const {toast}=useC();
+ const [items,setItems]=useState(null),[err,setErr]=useState('');
+ const load=useCallback(async()=>{
+  setErr('');
+  try{setItems(await api('/api/resources/bookmarks/me'))}catch(e){setErr(e.message)}
+ },[]);
+ useEffect(()=>{load()},[load]);
+
+ const remove=async id=>{
+  try{await api(`/api/resources/${id}/bookmark`,{method:'POST'});toast('Bookmark removed.');load()}catch(e){toast(e.message)}
+ };
+
+ return <>
+  <Title>My Bookmarks</Title>
+  {err&&<ErrBox msg={err} onRetry={load}/>}
+  {!items?<Loading/>:items.length===0?<Empty text="You have not bookmarked any resources yet."/>:
+  items.map(r=><div key={r.resource_id} className="card mb-2 flex flex-wrap justify-between items-center gap-2 text-sm">
+   <div><b>{r.title}</b> <span className="muted">· {r.category} ({r.resource_type})</span></div>
+   <div className="flex gap-2">
+    <a className="btn2 text-xs no-underline" href={r.resource_url} target="_blank" rel="noreferrer">Open</a>
+    <button className="btn2 text-xs" onClick={()=>remove(r.resource_id)}>Remove</button>
+   </div>
+  </div>)}
+ </>;
+}
+
+function PracticeAndStumblePage(){
+ const {user,toast}=useC();
+ const [sub,setSub]=useState(user.role==='student'?'practice':'metrics');
+ const [secFilter,setSecFilter]=useState('All');
+ const [questions,setQuestions]=useState(null);
+ const [stumble,setStumble]=useState(null);
+ const [results,setResults]=useState(null);
+ const [picks,setPicks]=useState({});
+ const [feedback,setFeedback]=useState({});
+ const [err,setErr]=useState('');
+
+ const load=useCallback(async()=>{
+  setErr('');
+  try{
+   const p=secFilter==='All'?'':`?section=${encodeURIComponent(secFilter)}`;
+   const calls=[api('/api/analytics/stumble-rate'),api('/api/questions'+p)];
+   if(user.role==='student')calls.push(api('/api/questions/my-results'));
+   const [st,qs,res]=await Promise.all(calls);
+   setStumble(st);setQuestions(qs);if(res)setResults(res);
+  }catch(e){setErr(e.message)}
+ },[secFilter,user.role]);
+ useEffect(()=>{load()},[load]);
+
+ const submit=async q=>{
+  const ans=(picks[q.question_id]||'').trim();
+  if(!ans){toast('Enter or choose an answer first.');return;}
+  try{
+   const res=await api(`/api/questions/${q.question_id}/submit`,{method:'POST',body:{submitted_answer:ans}});
+   setFeedback(prev=>({...prev,[q.question_id]:res}));
+   toast(res.is_objective?(res.is_correct?'Correct!':'Incorrect — logged to Mistake Journal.'):'Response saved for review.');
+   load();
+  }catch(e){toast(e.message)}
+ };
+
+ return <>
+  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+   <h1 className="text-xl font-semibold">{user.role==='student'?'Practice Questions & Peer Stumble Rate':'Peer Stumble Rate Metrics'}</h1>
+   {user.role==='student'&&<div className="flex gap-2">
+    <button className={sub==='practice'?'btn':'btn2'} onClick={()=>setSub('practice')}>Practice Bank</button>
+    <button className={sub==='metrics'?'btn':'btn2'} onClick={()=>setSub('metrics')}>Stumble Rate</button>
+    <button className={sub==='results'?'btn':'btn2'} onClick={()=>setSub('results')}>My Results</button>
+   </div>}
+  </div>
+  {err&&<ErrBox msg={err} onRetry={load}/>}
+
+  {sub==='metrics'&&(!stumble?<Loading/>:<>
+   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+    <Stat label="Objective Answers Logged" value={stumble.total_answers_logged}/>
+    <div className="card"><div className="muted text-sm">Hardest Question Type</div><div className="text-sm font-semibold mt-2">{stumble.hardest_type||'—'}</div></div>
+    <Stat label="Highest Stumble Rate" value={stumble.highest_rate+'%'}/>
+   </div>
+   {stumble.metrics.length===0?<Empty text="No objective practice answers logged yet."/>:
+   <div className="card overflow-x-auto p-0">
+    <table className="w-full">
+     <thead><tr><th>Question Type</th><th>Section</th><th>Attempts</th><th>Incorrect</th><th>Stumble Rate</th><th className="w-36">Difficulty</th></tr></thead>
+     <tbody>{stumble.metrics.map(m=><tr key={m.question_type+'-'+m.section}>
+      <td className="font-medium">{m.question_type}</td><td>{m.section}</td><td>{m.total_attempts}</td><td>{m.incorrect_count}</td><td><b>{m.stumble_rate}%</b></td><td><Progress v={m.stumble_rate}/></td>
+     </tr>)}</tbody>
+    </table>
+   </div>}
+  </>)}
+
+  {sub==='practice'&&user.role==='student'&&<>
+   <div className="flex flex-wrap gap-2 mb-4">
+    {['All',...MODS].map(m=><button key={m} className={secFilter===m?'btn':'btn2'} onClick={()=>setSecFilter(m)}>{m}</button>)}
+   </div>
+   {!questions?<Loading/>:questions.length===0?<Empty text="No questions available."/>:
+   questions.map(q=>{
+    const fb=feedback[q.question_id];
+    return <div key={q.question_id} className="card mb-3">
+     <div className="flex flex-wrap justify-between gap-2 text-xs muted mb-1">
+      <span>{q.section} · {q.question_type} · {q.difficulty_level}</span>
+      {q.is_objective&&<span>Peer stumble rate: <b>{q.stumble_rate}%</b></span>}
+     </div>
+     <div className="font-medium text-sm mb-3">{q.question_text}</div>
+     {q.is_objective?<div className="grid sm:grid-cols-2 gap-2 mb-3">
+      {q.options.map(opt=><button key={opt.code} className={'text-left '+(picks[q.question_id]===opt.code?'btn':'btn2')} onClick={()=>setPicks({...picks,[q.question_id]:opt.code})}><b>{opt.code}.</b> {opt.text}</button>)}
+     </div>:<textarea className="inp mb-3" rows="3" placeholder="Type your practice response or outline notes here..." value={picks[q.question_id]||''} onChange={e=>setPicks({...picks,[q.question_id]:e.target.value})}/>}
+     <button className="btn" onClick={()=>submit(q)}>Submit Answer</button>
+     {fb&&<div className="soft rounded p-3 mt-3 text-xs">
+      <div className="font-semibold mb-1">{fb.is_objective?(fb.is_correct?'Correct!':`Incorrect — Correct answer: ${fb.correct_answer}`):'Response recorded!'}</div>
+      <div className="muted">{fb.explanation}</div>
+      {fb.is_objective&&!fb.is_correct&&<div className="text-red-700 mt-1">Peer insight: <b>{fb.updated_stumble_rate}%</b> of learners also missed this question type.</div>}
+     </div>}
+    </div>;
+   })}
+  </>}
+
+  {sub==='results'&&user.role==='student'&&(!results?<Loading/>:results.length===0?<Empty text="No submitted practice answers yet."/>:
+   results.map(r=><div key={r.attempt_id} className="card mb-3">
+    <div className="flex flex-wrap justify-between gap-2 mb-1">
+     <span className="font-medium text-sm">{r.question_type} <span className="muted">· {r.section}</span></span>
+     <span className={'px-2 py-0.5 rounded text-xs font-semibold '+(r.is_correct===true?'pill-ok':r.is_correct===false?'pill-bad':'pill-warn')}>{r.is_correct===true?'Correct':r.is_correct===false?'Incorrect':'Submitted'}</span>
+    </div>
+    <div className="text-sm mb-2">{r.question_text}</div>
+    <div className="text-xs muted">Your answer: <b>{r.submitted_answer}</b>{r.correct_answer&&<> · Correct: <b>{r.correct_answer}</b></>}</div>
+    {r.is_correct===false&&<div className="soft rounded p-2 mt-2 text-xs text-red-700">Peer insight: <b>{r.stumble_rate}%</b> of learners also missed this question type.</div>}
+   </div>))}
+ </>;
+}
+
+function VocabularyPage(){
+ const {toast}=useC();
+ const [data,setData]=useState(null),[topic,setTopic]=useState('All'),[diff,setDiff]=useState('All'),[q,setQ]=useState(''),[savedOnly,setSavedOnly]=useState(false),[err,setErr]=useState('');
+ const load=useCallback(async()=>{
+  setErr('');
+  try{
+   const params=new URLSearchParams();
+   if(topic!=='All')params.set('topic',topic);
+   if(diff!=='All')params.set('difficulty_level',diff);
+   if(q.trim())params.set('search',q.trim());
+   if(savedOnly)params.set('only_bookmarked','true');
+   setData(await api('/api/vocabulary?'+params.toString()));
+  }catch(e){setErr(e.message)}
+ },[topic,diff,q,savedOnly]);
+ useEffect(()=>{load()},[load]);
+
+ const toggleSave=async id=>{
+  try{
+   const res=await api(`/api/vocabulary/${id}/bookmark`,{method:'POST'});
+   toast(res.is_bookmarked?'Saved to personal wordlist.':'Removed from wordlist.');
+   load();
+  }catch(e){toast(e.message)}
+ };
+ const toggleMastery=async (id,cur)=>{
+  const next=cur==='Mastered'?'Learning':'Mastered';
+  try{await api(`/api/vocabulary/${id}/mastery`,{method:'PATCH',body:{mastery_status:next}});toast(`Marked as ${next}.`);load()}catch(e){toast(e.message)}
+ };
+
+ return <>
+  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+   <h1 className="text-xl font-semibold">IELTS Academic Vocabulary</h1>
+   <button className={savedOnly?'btn':'btn2'} onClick={()=>setSavedOnly(!savedOnly)}>{savedOnly?'Showing My Wordlist':'Show My Wordlist Only'}</button>
+  </div>
+  <div className="card mb-4 grid sm:grid-cols-3 gap-2">
+   <select className="inp" value={topic} onChange={e=>setTopic(e.target.value)}><option value="All">All topics</option>{(data?.topics||[]).map(t=><option key={t}>{t}</option>)}</select>
+   <select className="inp" value={diff} onChange={e=>setDiff(e.target.value)}><option value="All">All difficulties</option>{DIFFS.map(d=><option key={d}>{d}</option>)}</select>
+   <input className="inp" type="search" placeholder="Search word, meaning, or synonym..." value={q} onChange={e=>setQ(e.target.value)}/>
+  </div>
+  {err&&<ErrBox msg={err} onRetry={load}/>}
+  {!data?<Loading/>:data.items.length===0?<Empty text="No vocabulary entries match your search."/>:
+  <div className="grid sm:grid-cols-2 gap-3">
+   {data.items.map(w=><div key={w.vocabulary_id} className="card flex flex-col">
+    <div className="flex justify-between items-start gap-2">
+     <div><span className="font-semibold text-base text-red-600">{w.word}</span> <span className="text-xs muted">({w.synonym})</span></div>
+     <span className="text-xs muted">{w.topic} · {w.difficulty_level}</span>
+    </div>
+    <p className="text-sm mt-2">{w.meaning}</p>
+    <p className="text-xs muted italic mt-1 flex-1">"{w.example_sentence}"</p>
+    <div className="flex items-center justify-between gap-2 mt-3 pt-2 border-t line">
+     {w.is_bookmarked?<button className={'px-2 py-1 rounded text-xs font-semibold border-0 cursor-pointer '+(w.mastery_status==='Mastered'?'pill-ok':'pill-warn')} onClick={()=>toggleMastery(w.vocabulary_id,w.mastery_status)}>{w.mastery_status}</button>:<span className="text-xs muted">Not saved</span>}
+     <button className={w.is_bookmarked?'btn text-xs':'btn2 text-xs'} onClick={()=>toggleSave(w.vocabulary_id)}>{w.is_bookmarked?'Saved':'Save word'}</button>
+    </div>
+   </div>)}
+  </div>}
+ </>;
+}
+
+function BandCalculatorPage(){
+ const {toast}=useC();
+ const [form,setForm]=useState({listening_score:'7.0',reading_score:'7.0',writing_score:'6.5',speaking_score:'7.0'});
+ const [history,setHistory]=useState(null),[result,setResult]=useState(null),[saving,setSaving]=useState(false),[err,setErr]=useState('');
+ const load=useCallback(async()=>{
+  try{
+   const rows=await api('/api/performance/me');
+   setHistory(rows);
+   if(rows.length){
+    const latest=rows[0];
+    setForm({listening_score:String(latest.listening_score),reading_score:String(latest.reading_score),writing_score:String(latest.writing_score),speaking_score:String(latest.speaking_score)});
+   }
+  }catch(e){setErr(e.message)}
+ },[]);
+ useEffect(()=>{load()},[load]);
+
+ const submit=async e=>{
+  e.preventDefault();setErr('');setSaving(true);
+  try{
+   const res=await api('/api/performance/calculate',{method:'POST',body:{
+    listening_score:Number(form.listening_score),reading_score:Number(form.reading_score),
+    writing_score:Number(form.writing_score),speaking_score:Number(form.speaking_score)
+   }});
+   setResult(res);toast('Band score saved to database.');load();
+  }catch(e){setErr(e.message)}finally{setSaving(false)}
+ };
+
+ return <>
+  <Title>Overall Band Score Calculator</Title>
+  {err&&<ErrBox msg={err}/>}
+  <div className="grid md:grid-cols-2 gap-4">
+   <div className="card">
+    <div className="flex justify-between items-center mb-3"><h2 className="font-semibold text-sm">Enter module scores</h2><span className="text-xs muted">0.0 – 9.0 (0.5 steps)</span></div>
+    <form onSubmit={submit} className="grid sm:grid-cols-2 gap-3">
+     {[['listening_score','Listening'],['reading_score','Reading'],['writing_score','Writing'],['speaking_score','Speaking']].map(([k,l])=><label key={k} className="text-sm">{l}<input className="inp mt-1" type="number" min="0" max="9" step="0.5" value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})} required/></label>)}
+     <div className="sm:col-span-2 flex gap-2"><button className="btn" disabled={saving}>{saving?'Saving...':'Calculate & Save Band'}</button></div>
+    </form>
+    {result&&<div className="soft rounded p-4 mt-4">
+     <div className="text-xs muted font-semibold">OFFICIAL IELTS OVERALL BAND</div>
+     <div className="text-3xl font-bold text-red-600 my-1">{fmtBand(result.overall_band)}</div>
+     <div className="text-xs muted">Raw average: {result.raw_average.toFixed(2)} · Saved as Attempt #{result.attempt_number}.</div>
+    </div>}
+   </div>
+   <div className="card">
+    <h2 className="font-semibold text-sm mb-2">Your Score History</h2>
+    {!history?<Loading/>:history.length===0?<Empty text="No saved calculations yet."/>:
+    <div className="overflow-x-auto"><table className="w-full">
+     <thead><tr><th>Date</th><th>L / R / W / S</th><th>Overall</th></tr></thead>
+     <tbody>{history.slice(0,8).map(h=><tr key={h.record_id}>
+      <td>{h.test_date}</td>
+      <td className="muted">{`${fmtBand(h.listening_score)} / ${fmtBand(h.reading_score)} / ${fmtBand(h.writing_score)} / ${fmtBand(h.speaking_score)}`}</td>
+      <td><b>{fmtBand(h.overall_band)}</b></td>
+     </tr>)}</tbody>
+    </table></div>}
+   </div>
+  </div>
+ </>;
+}
+
+function MistakeJournalPage(){
+ const {toast}=useC();
+ const [items,setItems]=useState(null),[sec,setSec]=useState('all'),[st,setSt]=useState('all'),[q,setQ]=useState(''),[showForm,setShowForm]=useState(false),[err,setErr]=useState('');
+ const [form,setForm]=useState({question_text:'',section:'Listening',submitted_answer:'',correct_answer:'',category:''});
+
+ const load=useCallback(async()=>{
+  setErr('');
+  try{
+   const params=new URLSearchParams();
+   if(sec!=='all')params.set('section',sec);
+   if(st!=='all')params.set('status',st);
+   if(q.trim())params.set('search',q.trim());
+   setItems(await api('/api/performance/mistakes?'+params.toString()));
+  }catch(e){setErr(e.message)}
+ },[sec,st,q]);
+ useEffect(()=>{load()},[load]);
+
+ const add=async e=>{
+  e.preventDefault();
+  try{
+   await api('/api/performance/mistakes',{method:'POST',body:form});
+   setForm({question_text:'',section:'Listening',submitted_answer:'',correct_answer:'',category:''});
+   setShowForm(false);toast('Mistake saved.');load();
+  }catch(e){toast(e.message)}
+ };
+ const toggle=async id=>{
+  try{const r=await api(`/api/performance/mistakes/${id}/toggle`,{method:'PATCH'});toast(`Marked ${r.status}.`);load()}catch(e){toast(e.message)}
+ };
+ const del=async id=>{
+  try{await api(`/api/performance/mistakes/${id}`,{method:'DELETE'});toast('Mistake deleted.');load()}catch(e){toast(e.message)}
+ };
+
+ const unresolved=(items||[]).filter(m=>m.status==='Unresolved').length;
+ const reviewed=(items||[]).filter(m=>m.status==='Reviewed').length;
+
+ return <>
+  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+   <h1 className="text-xl font-semibold">Personal Mistake Journal</h1>
+   <button className="btn" onClick={()=>setShowForm(!showForm)}>{showForm?'Close form':'+ Add mistake'}</button>
+  </div>
+  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+   <Stat label="Shown records" value={items?items.length:'—'}/>
+   <Stat label="Unresolved" value={items?unresolved:'—'}/>
+   <Stat label="Reviewed" value={items?reviewed:'—'}/>
+  </div>
+  {showForm&&<form onSubmit={add} className="card mb-4 grid sm:grid-cols-2 gap-3">
+   <label className="text-sm">Question / description<input className="inp mt-1" value={form.question_text} onChange={e=>setForm({...form,question_text:e.target.value})} required/></label>
+   <label className="text-sm">Section<select className="inp mt-1" value={form.section} onChange={e=>setForm({...form,section:e.target.value})}>{MODS.map(m=><option key={m}>{m}</option>)}</select></label>
+   <label className="text-sm">Your submitted answer<input className="inp mt-1" value={form.submitted_answer} onChange={e=>setForm({...form,submitted_answer:e.target.value})} required/></label>
+   <label className="text-sm">Correct answer<input className="inp mt-1" value={form.correct_answer} onChange={e=>setForm({...form,correct_answer:e.target.value})} required/></label>
+   <label className="text-sm sm:col-span-2">Category<input className="inp mt-1" placeholder="e.g. Vocabulary, Grammar, TFNG" value={form.category} onChange={e=>setForm({...form,category:e.target.value})} required/></label>
+   <div className="sm:col-span-2 flex gap-2"><button className="btn">Save mistake</button><button type="button" className="btn2" onClick={()=>setShowForm(false)}>Cancel</button></div>
+  </form>}
+  <div className="card">
+   <div className="grid sm:grid-cols-3 gap-2 mb-4">
+    <select className="inp" value={sec} onChange={e=>setSec(e.target.value)}><option value="all">All sections</option>{MODS.map(m=><option key={m}>{m}</option>)}</select>
+    <select className="inp" value={st} onChange={e=>setSt(e.target.value)}><option value="all">All statuses</option><option value="Unresolved">Unresolved</option><option value="Reviewed">Reviewed</option></select>
+    <input className="inp" type="search" placeholder="Search mistakes..." value={q} onChange={e=>setQ(e.target.value)}/>
+   </div>
+   {err&&<ErrBox msg={err} onRetry={load}/>}
+   {!items?<Loading/>:items.length===0?<Empty text="No mistakes match your filters."/>:
+   <div className="overflow-x-auto"><table className="w-full">
+    <thead><tr><th>Question / Category</th><th>Section</th><th>Submitted</th><th>Correct</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>{items.map(m=><tr key={m.mistake_id}>
+     <td><div className="font-medium">{m.question_text}</div><div className="text-xs muted">{m.category}</div></td>
+     <td>{m.section}</td><td>{m.submitted_answer}</td>
+     <td className="font-semibold" style={{color:'var(--ok-tx)'}}>{m.correct_answer}</td>
+     <td><span className={'inline-block px-2 py-0.5 rounded text-xs font-semibold '+(m.status==='Reviewed'?'pill-ok':'pill-warn')}>{m.status}</span></td>
+     <td className="whitespace-nowrap text-right"><button className="btn2 text-xs mr-1" onClick={()=>toggle(m.mistake_id)}>{m.status==='Reviewed'?'Reopen':'Mark reviewed'}</button><button className="btn2 text-xs" onClick={()=>del(m.mistake_id)}>Delete</button></td>
+    </tr>)}</tbody>
+   </table></div>}
+  </div>
+ </>;
+}
+
+function TargetBandGapPage(){
+ const {toast}=useC();
+ const [data,setData]=useState(null),[targetInput,setTargetInput]=useState('7.5'),[err,setErr]=useState('');
+ const load=useCallback(async()=>{
+  setErr('');
+  try{
+   const an=await api('/api/analytics/student/me');
+   setData(an);setTargetInput(fmtBand(an.target_overall_band));
+  }catch(e){setErr(e.message)}
+ },[]);
+ useEffect(()=>{load()},[load]);
+
+ const saveTarget=async()=>{
+  const t=Number(targetInput);
+  try{
+   await api('/api/profiles/me',{method:'PUT',body:{target_overall_band:t,target_listening:t,target_reading:t,target_writing:t,target_speaking:t}});
+   toast(`Target band updated to ${fmtBand(t)}.`);load();
+  }catch(e){toast(e.message)}
+ };
+
+ if(err)return <ErrBox msg={err} onRetry={load}/>;
+ if(!data)return <Loading/>;
+
+ return <>
+  <Title>Target Band Gap Analysis</Title>
+  <div className="grid md:grid-cols-2 gap-4">
+   <div className="card">
+    <div className="flex flex-wrap items-end gap-3 mb-5">
+     <label className="text-sm flex-1">Desired overall band score
+      <select className="inp mt-1" value={targetInput} onChange={e=>setTargetInput(e.target.value)}>{BAND_OPTIONS.map(b=><option key={b}>{b}</option>)}</select>
+     </label>
+     <button className="btn" onClick={saveTarget}>Save target</button>
+    </div>
+    <h2 className="font-semibold text-sm mb-3">Section-wise gap breakdown</h2>
+    <div className="grid gap-4">
+     {data.module_gaps.map(g=><div key={g.section}>
+      <div className="flex justify-between text-sm mb-1"><b>{g.section}</b><span>Current <b>{fmtBand(g.current)}</b> · Target <b>{fmtBand(g.target)}</b> · Gap <b>{fmtBand(g.gap)}</b></span></div>
+      <Progress v={g.percent}/>
+     </div>)}
+    </div>
+   </div>
+   <div className="card">
+    <h2 className="font-semibold text-sm mb-3">Progress summary</h2>
+    <div className="soft rounded p-4 mb-4">
+     <div className="text-xs muted">CURRENT OVERALL BAND</div>
+     <div className="text-3xl font-bold text-red-600 my-1">{fmtBand(data.current_overall_band)}</div>
+     <div className="text-xs muted">Target: <b>{fmtBand(data.target_overall_band)}</b></div>
+    </div>
+    <div className="flex justify-between text-sm mb-1"><b>Overall target progress</b><b>{data.progress_percent}%</b></div>
+    <Progress v={data.progress_percent}/>
+    <div className="soft rounded p-3 mt-4 text-sm">
+     {data.overall_gap<=0?<>Your overall band of <b>{fmtBand(data.current_overall_band)}</b> meets or exceeds your target.</>:<>You are <b>{fmtBand(data.overall_gap)}</b> band point(s) away from your target. Strongest section: <b>{data.strongest_section}</b>.</>}
+    </div>
+    <div className="mt-4">
+     <div className="text-xs muted uppercase font-semibold">Priority improvement area</div>
+     <div className="text-lg font-bold mt-1">{data.priority_gap>0?data.priority_section:'All sections on target'}</div>
+     <p className="text-xs muted mt-1">{data.priority_gap>0?`${data.priority_section} has the largest gap (${fmtBand(data.priority_gap)} bands below target).`:'All four sections have reached their targets.'}</p>
+    </div>
+   </div>
+  </div>
+ </>;
+}
+
+function StudentBookingPage(){
+ const {toast}=useC();
+ const [sessions,setSessions]=useState(null),[mine,setMine]=useState(null),[tab,setTab]=useState('sessions'),[err,setErr]=useState('');
+ const load=useCallback(async()=>{
+  setErr('');
+  try{
+   const [s,m]=await Promise.all([api('/api/mocks/sessions'),api('/api/mocks/bookings/me')]);
+   setSessions(s);setMine(m);
+  }catch(e){setErr(e.message)}
+ },[]);
+ useEffect(()=>{load()},[load]);
+
+ const book=async sid=>{
+  try{await api(`/api/mocks/sessions/${sid}/book`,{method:'POST'});toast('Mock test session booked.');load()}catch(e){toast(e.message)}
+ };
+ const cancel=async bid=>{
+  try{await api(`/api/mocks/bookings/${bid}/cancel`,{method:'POST'});toast('Booking cancelled.');load()}catch(e){toast(e.message)}
+ };
+
+ return <>
+  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+   <h1 className="text-xl font-semibold">Mock Test Booking</h1>
+   <div className="flex gap-2">
+    <button className={tab==='sessions'?'btn':'btn2'} onClick={()=>setTab('sessions')}>Available Sessions</button>
+    <button className={tab==='upcoming'?'btn':'btn2'} onClick={()=>setTab('upcoming')}>Upcoming ({mine?.upcoming?.length||0})</button>
+    <button className={tab==='previous'?'btn':'btn2'} onClick={()=>setTab('previous')}>Previous ({mine?.previous?.length||0})</button>
+   </div>
+  </div>
+  {err&&<ErrBox msg={err} onRetry={load}/>}
+  {tab==='sessions'&&(!sessions?<Loading/>:sessions.length===0?<Empty text="No mock test sessions available."/>:
+  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+   {sessions.map(s=><div key={s.session_id} className="card flex flex-col">
+    <div className="flex justify-between items-center text-xs muted mb-1"><span>{s.test_type} · {s.duration} min</span><span className={'px-2 py-0.5 rounded font-semibold '+(s.status==='Scheduled'?'pill-ok':s.status==='Full'?'pill-warn':'bg-gray-100 text-gray-700')}>{s.status}</span></div>
+    <div className="font-semibold text-sm">{s.test_name}</div>
+    <div className="text-xs muted mt-1">{s.test_date} at {s.start_time} · {s.instructor}</div>
+    <div className="text-xs mt-2 mb-3 flex-1">Seats left: <b>{s.available_seats}</b> / {s.total_seats}</div>
+    {s.is_booked_by_me?<button className="btn2" onClick={()=>cancel(s.my_booking_id)}>Cancel my booking</button>
+     :s.status==='Scheduled'&&s.available_seats>0?<button className="btn" onClick={()=>book(s.session_id)}>Book seat</button>
+     :<span className="text-xs muted">{s.status==='Completed'?'Completed':'Unavailable'}</span>}
+   </div>)}
+  </div>)}
+
+  {tab==='upcoming'&&(!mine?<Loading/>:mine.upcoming.length===0?<Empty text="No upcoming bookings."/>:
+  mine.upcoming.map(b=><div key={b.booking_id} className="card mb-2 flex flex-wrap justify-between items-center gap-2 text-sm">
+   <div><b>{b.test_name}</b> <span className="muted">· {b.test_date} at {b.start_time} · {b.instructor}</span></div>
+   <button className="btn2 text-xs" onClick={()=>cancel(b.booking_id)}>Cancel booking</button>
+  </div>))}
+
+  {tab==='previous'&&(!mine?<Loading/>:mine.previous.length===0?<Empty text="No previous or cancelled bookings."/>:
+  mine.previous.map(b=><div key={b.booking_id} className="card mb-2 flex flex-wrap justify-between items-center gap-2 text-sm">
+   <div><b>{b.test_name}</b> <span className="muted">· {b.test_date} · {b.instructor}</span></div>
+   <span className="text-xs muted">{b.booking_status}</span>
+  </div>))}
+ </>;
+}
+
+function StudyPlanPage(){
+ const {toast}=useC();
+ const [data,setData]=useState(null),[gen,setGen]=useState(false),[title,setTitle]=useState(''),[sec,setSec]=useState('Listening'),[err,setErr]=useState('');
+ const load=useCallback(async()=>{
+  setErr('');
+  try{setData(await api('/api/study-plans/me'))}catch(e){setErr(e.message)}
+ },[]);
+ useEffect(()=>{load()},[load]);
+
+ const generate=async()=>{
+  setGen(true);
+  try{
+   const res=await api('/api/study-plans/generate',{method:'POST'});
+   setData(res);toast('Personalized study plan generated from your profile and performance.');
+  }catch(e){toast(e.message)}finally{setGen(false)}
+ };
+ const addTask=async e=>{
+  e.preventDefault();
+  if(!title.trim())return;
+  try{await api('/api/study-plans/tasks',{method:'POST',body:{section:sec,title:title.trim(),estimated_duration:30}});setTitle('');toast('Task added.');load()}catch(e){toast(e.message)}
+ };
+ const toggle=async id=>{try{await api(`/api/study-plans/tasks/${id}/toggle`,{method:'PATCH'});load()}catch(e){toast(e.message)}};
+ const remove=async id=>{try{await api(`/api/study-plans/tasks/${id}`,{method:'DELETE'});toast('Task removed.');load()}catch(e){toast(e.message)}};
+
+ if(err)return <ErrBox msg={err} onRetry={load}/>;
+ if(!data)return <Loading/>;
+ const done=data.tasks.filter(t=>t.is_completed).length;
+
+ return <>
+  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+   <h1 className="text-xl font-semibold">Personalized Study Plan</h1>
+   <button className="btn" disabled={gen} onClick={generate}>{gen?'Generating...':'Regenerate Personalized Plan'}</button>
+  </div>
+  {data.plan&&<div className="soft card mb-4 grid sm:grid-cols-4 gap-3 text-xs">
+   <div><span className="muted block">Target Band</span><b>{fmtBand(data.plan.target_band)}</b></div>
+   <div><span className="muted block">Priority Section</span><b className="text-red-600">{data.plan.weakest_section}</b></div>
+   <div><span className="muted block">Proficiency</span><b>{data.plan.proficiency_level}</b></div>
+   <div><span className="muted block">Daily Study / Exam Date</span><b>{data.plan.daily_study_hours}h/day · {data.plan.exam_date||'Flexible'}</b></div>
+  </div>}
+  <div className="card mb-4"><div className="text-sm mb-2">{done} of {data.tasks.length} tasks complete</div><Progress v={data.tasks.length?(done/data.tasks.length)*100:0}/></div>
+  <form onSubmit={addTask} className="card mb-4 flex flex-wrap gap-2">
+   <input className="inp flex-1 min-w-48" placeholder="Add a custom study task..." value={title} onChange={e=>setTitle(e.target.value)}/>
+   <select className="inp w-36" value={sec} onChange={e=>setSec(e.target.value)}>{MODS.map(m=><option key={m}>{m}</option>)}</select>
+   <button className="btn" type="submit">Add task</button>
+  </form>
+  {data.tasks.length===0?<Empty text="No tasks yet. Click Regenerate Personalized Plan to build your schedule."/>:
+  data.tasks.map(t=><div key={t.task_id} className="card mb-2 flex flex-wrap items-center gap-3 text-sm">
+   <input type="checkbox" checked={t.is_completed} onChange={()=>toggle(t.task_id)}/>
+   <div className="flex-1 min-w-48">
+    <div className={t.is_completed?'line-through muted':'font-medium'}>{t.title}</div>
+    {t.description&&<div className="text-xs muted">{t.description}</div>}
+    {t.resource_title&&<div className="text-xs text-red-600 mt-0.5">Linked resource: {t.resource_title}</div>}
+   </div>
+   <div className="text-xs muted">{t.section} · {t.estimated_duration}m{t.due_date&&` · Due ${t.due_date}`}</div>
+   <button className="btn2 text-xs" onClick={()=>remove(t.task_id)}>Remove</button>
+  </div>)}
+ </>;
+}
+
+function StudentActivityPage(){
+ const {toast}=useC();
+ const [data,setData]=useState(null),[err,setErr]=useState('');
+ const load=useCallback(async()=>{
+  setErr('');
+  try{setData(await api('/api/progress/me'))}catch(e){setErr(e.message)}
+ },[]);
+ useEffect(()=>{load()},[load]);
+
+ const logQuick=async sec=>{
+  try{await api('/api/progress/quick-attempt',{method:'POST',body:{section:sec,score_label:'8/10'}});toast(`${sec} practice session logged.`);load()}catch(e){toast(e.message)}
+ };
+
+ if(err)return <ErrBox msg={err} onRetry={load}/>;
+ if(!data)return <Loading/>;
+
+ return <>
+  <Title>My Practice Activity</Title>
+  {data.pending_reminder&&<div className="soft card mb-4 text-sm text-red-700">{data.pending_reminder}</div>}
+  <div className="grid sm:grid-cols-3 gap-3 mb-5">
+   <div className="card"><div className="muted text-sm">Retention Status</div><div className="mt-2"><span className={'inline-block px-2 py-0.5 rounded text-xs font-semibold '+retBadge(data.retention_status)}>{data.retention_status}</span></div></div>
+   <Stat label="Days Since Last Test" value={data.days_inactive!==null?data.days_inactive:'—'}/>
+   <div className="card"><div className="muted text-sm">Last Attempt Date</div><div className="text-lg font-semibold mt-1">{data.last_attempt_date||'None'}</div></div>
+  </div>
+  <div className="card mb-5 flex flex-wrap items-center justify-between gap-3">
+   <div><div className="font-semibold text-sm">Log a Quick Practice Session</div><div className="muted text-xs">Resets your inactivity counter to 0 days immediately.</div></div>
+   <div className="flex flex-wrap gap-2">{MODS.map(m=><button key={m} className="btn2 text-xs" onClick={()=>logQuick(m)}>Log {m}</button>)}</div>
+  </div>
+  <div className="card overflow-x-auto p-0">
+   <table className="w-full">
+    <thead><tr><th>Section</th><th>Date</th><th>Result</th></tr></thead>
+    <tbody>{data.attempts.length?data.attempts.map(a=><tr key={a.attempt_id}><td>{a.section}</td><td>{a.date}</td><td>{a.score_label}</td></tr>):<tr><td colSpan="3" className="text-center muted">No practice attempts logged yet.</td></tr>}</tbody>
+   </table>
+  </div>
+ </>;
+}
+
+function ProfilePage(){
+ const {user,refreshUser,toast}=useC();
+ const [f,setF]=useState(null),[saving,setSaving]=useState(false),[err,setErr]=useState('');
+ const load=useCallback(async()=>{
+  setErr('');
+  try{
+   const p=await api('/api/profiles/me');
+   setF({
+    full_name:p.full_name||'',email:p.email||'',
+    previous_attempt:Boolean(p.previous_attempt),
+    prev_listening:p.prev_listening??'',prev_reading:p.prev_reading??'',prev_writing:p.prev_writing??'',prev_speaking:p.prev_speaking??'',
+    target_overall_band:fmtBand(p.target_overall_band||7.0),
+    target_listening:fmtBand(p.target_listening||7.0),target_reading:fmtBand(p.target_reading||7.0),target_writing:fmtBand(p.target_writing||6.5),target_speaking:fmtBand(p.target_speaking||7.0),
+    expected_test_date:p.expected_test_date||'',
+    current_proficiency:p.current_proficiency||'Intermediate',
+    daily_study_hours:String(p.daily_study_hours||2.0),
+    specialization:p.specialization||'',bio:p.bio||'',experience_years:String(p.experience_years||3)
+   });
+  }catch(e){setErr(e.message)}
+ },[]);
+ useEffect(()=>{load()},[load]);
+
+ const save=async e=>{
+  e.preventDefault();setErr('');setSaving(true);
+  try{
+   const body={full_name:f.full_name,email:f.email};
+   if(user.role==='student'){
+    body.previous_attempt=f.previous_attempt;
+    if(f.previous_attempt){
+     if(f.prev_listening!=='')body.prev_listening=Number(f.prev_listening);
+     if(f.prev_reading!=='')body.prev_reading=Number(f.prev_reading);
+     if(f.prev_writing!=='')body.prev_writing=Number(f.prev_writing);
+     if(f.prev_speaking!=='')body.prev_speaking=Number(f.prev_speaking);
+    }
+    body.target_overall_band=Number(f.target_overall_band);
+    body.target_listening=Number(f.target_listening);
+    body.target_reading=Number(f.target_reading);
+    body.target_writing=Number(f.target_writing);
+    body.target_speaking=Number(f.target_speaking);
+    body.expected_test_date=f.expected_test_date||null;
+    body.current_proficiency=f.current_proficiency;
+    body.daily_study_hours=Number(f.daily_study_hours);
+   }else if(user.role==='teacher'){
+    body.specialization=f.specialization;body.bio=f.bio;body.experience_years=Number(f.experience_years);
+   }
+   await api('/api/profiles/me',{method:'PUT',body});
+   await refreshUser();
+   toast('Profile saved to database.');
+  }catch(e){setErr(e.message)}finally{setSaving(false)}
+ };
+
+ if(!f)return err?<ErrBox msg={err} onRetry={load}/>:<Loading/>;
+
+ return <>
+  <Title>My Profile</Title>
+  {err&&<ErrBox msg={err}/>}
+  <form onSubmit={save} className="card max-w-2xl grid sm:grid-cols-2 gap-3">
+   <label className="text-sm">Full name<input className="inp mt-1" value={f.full_name} onChange={e=>setF({...f,full_name:e.target.value})} required/></label>
+   <label className="text-sm">Email<input className="inp mt-1" type="email" value={f.email} onChange={e=>setF({...f,email:e.target.value})} required/></label>
+
+   {user.role==='student'&&<>
+    <label className="text-sm">Current English proficiency<select className="inp mt-1" value={f.current_proficiency} onChange={e=>setF({...f,current_proficiency:e.target.value})}>{PROFS.map(p=><option key={p}>{p}</option>)}</select></label>
+    <label className="text-sm">Daily available study hours<input className="inp mt-1" type="number" min="0.5" max="12" step="0.5" value={f.daily_study_hours} onChange={e=>setF({...f,daily_study_hours:e.target.value})} required/></label>
+    <label className="text-sm">Target overall band<select className="inp mt-1" value={f.target_overall_band} onChange={e=>setF({...f,target_overall_band:e.target.value})}>{BAND_OPTIONS.map(b=><option key={b}>{b}</option>)}</select></label>
+    <label className="text-sm">Expected IELTS test date<input className="inp mt-1" type="date" value={f.expected_test_date} onChange={e=>setF({...f,expected_test_date:e.target.value})}/></label>
+    <div className="sm:col-span-2 text-xs font-semibold muted pt-2">Section-wise Target Bands</div>
+    {[['target_listening','Target Listening'],['target_reading','Target Reading'],['target_writing','Target Writing'],['target_speaking','Target Speaking']].map(([k,l])=><label key={k} className="text-sm">{l}<select className="inp mt-1" value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})}>{BAND_OPTIONS.map(b=><option key={b}>{b}</option>)}</select></label>)}
+    <label className="sm:col-span-2 text-sm flex items-center gap-2 pt-2"><input type="checkbox" checked={f.previous_attempt} onChange={e=>setF({...f,previous_attempt:e.target.checked})}/>I have taken an IELTS exam before</label>
+    {f.previous_attempt&&<>
+     {[['prev_listening','Previous Listening'],['prev_reading','Previous Reading'],['prev_writing','Previous Writing'],['prev_speaking','Previous Speaking']].map(([k,l])=><label key={k} className="text-sm">{l}<input className="inp mt-1" type="number" min="0" max="9" step="0.5" value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})}/></label>)}
+    </>}
+   </>}
+
+   {user.role==='teacher'&&<>
+    <label className="text-sm">Specialization<input className="inp mt-1" value={f.specialization} onChange={e=>setF({...f,specialization:e.target.value})}/></label>
+    <label className="text-sm">Experience (years)<input className="inp mt-1" type="number" min="0" max="50" value={f.experience_years} onChange={e=>setF({...f,experience_years:e.target.value})}/></label>
+    <label className="sm:col-span-2 text-sm">Bio<textarea className="inp mt-1" rows="3" value={f.bio} onChange={e=>setF({...f,bio:e.target.value})}/></label>
+   </>}
+
+   <div className="sm:col-span-2 text-xs muted capitalize">Role: {user.role}</div>
+   <div className="sm:col-span-2"><button className="btn" disabled={saving}>{saving?'Saving...':'Save profile'}</button></div>
+  </form>
+ </>;
+}
+
+function ResourcesAdminPage(){
+ const {toast}=useC();
+ const [items,setItems]=useState(null),[form,setForm]=useState(null),[err,setErr]=useState('');
+ const load=useCallback(async()=>{setErr('');try{setItems(await api('/api/resources'))}catch(e){setErr(e.message)}},[]);
+ useEffect(()=>{load()},[load]);
+
+ const save=async e=>{
+  e.preventDefault();
+  try{
+   const body={...form,estimated_duration:Number(form.estimated_duration)};
+   if(form.resource_id)await api(`/api/resources/${form.resource_id}`,{method:'PUT',body});
+   else await api('/api/resources',{method:'POST',body});
+   setForm(null);toast('Resource saved.');load();
+  }catch(e){toast(e.message)}
+ };
+ const del=async id=>{try{await api(`/api/resources/${id}`,{method:'DELETE'});toast('Resource deleted.');load()}catch(e){toast(e.message)}};
+
+ return <>
+  <div className="flex justify-between items-center mb-4"><h1 className="text-xl font-semibold">Manage Learning Resources</h1><button className="btn" onClick={()=>setForm({title:'',category:'Listening',topic:'',description:'',difficulty_level:'Intermediate',resource_type:'Article',resource_url:'https://ielts.org/take-a-test/preparation-resources',estimated_duration:20})}>Add Resource</button></div>
+  {form&&<form onSubmit={save} className="card mb-4 grid sm:grid-cols-2 gap-3">
+   <label className="text-sm">Title<input className="inp mt-1" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} required/></label>
+   <label className="text-sm">Section<select className="inp mt-1" value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{MODS.map(m=><option key={m}>{m}</option>)}</select></label>
+   <label className="text-sm">Topic<input className="inp mt-1" value={form.topic} onChange={e=>setForm({...form,topic:e.target.value})} required/></label>
+   <label className="text-sm">Difficulty<select className="inp mt-1" value={form.difficulty_level} onChange={e=>setForm({...form,difficulty_level:e.target.value})}>{DIFFS.map(d=><option key={d}>{d}</option>)}</select></label>
+   <label className="text-sm">Type<select className="inp mt-1" value={form.resource_type} onChange={e=>setForm({...form,resource_type:e.target.value})}>{RES_TYPES.map(t=><option key={t}>{t}</option>)}</select></label>
+   <label className="text-sm">Duration (min)<input className="inp mt-1" type="number" min="1" value={form.estimated_duration} onChange={e=>setForm({...form,estimated_duration:e.target.value})} required/></label>
+   <label className="sm:col-span-2 text-sm">Resource URL<input className="inp mt-1" value={form.resource_url} onChange={e=>setForm({...form,resource_url:e.target.value})} required/></label>
+   <label className="sm:col-span-2 text-sm">Description<textarea className="inp mt-1" rows="2" value={form.description} onChange={e=>setForm({...form,description:e.target.value})} required/></label>
+   <div className="sm:col-span-2 flex gap-2"><button className="btn">Save</button><button type="button" className="btn2" onClick={()=>setForm(null)}>Cancel</button></div>
+  </form>}
+  {err&&<ErrBox msg={err} onRetry={load}/>}
+  {!items?<Loading/>:<div className="card overflow-x-auto p-0"><table className="w-full">
+   <thead><tr><th>Title</th><th>Section</th><th>Difficulty</th><th>Type</th><th>Bookmarks</th><th></th></tr></thead>
+   <tbody>{items.map(r=><tr key={r.resource_id}><td className="font-medium">{r.title}</td><td>{r.category}</td><td>{r.difficulty_level}</td><td>{r.resource_type}</td><td>{r.bookmark_count}</td><td className="whitespace-nowrap text-right"><button className="btn2 text-xs mr-1" onClick={()=>setForm({...r})}>Edit</button><button className="btn2 text-xs" onClick={()=>del(r.resource_id)}>Delete</button></td></tr>)}</tbody>
+  </table></div>}
+ </>;
+}
+
+function QuestionsAdminPage(){
+ const {toast}=useC();
+ const [items,setItems]=useState(null),[form,setForm]=useState(null),[err,setErr]=useState('');
+ const load=useCallback(async()=>{setErr('');try{setItems(await api('/api/questions'))}catch(e){setErr(e.message)}},[]);
+ useEffect(()=>{load()},[load]);
+
+ const save=async e=>{
+  e.preventDefault();
+  try{
+   if(form.question_id)await api(`/api/questions/${form.question_id}`,{method:'PUT',body:form});
+   else await api('/api/questions',{method:'POST',body:form});
+   setForm(null);toast('Question saved.');load();
+  }catch(e){toast(e.message)}
+ };
+ const del=async id=>{try{await api(`/api/questions/${id}`,{method:'DELETE'});toast('Question deleted.');load()}catch(e){toast(e.message)}};
+
+ return <>
+  <div className="flex justify-between items-center mb-4"><h1 className="text-xl font-semibold">Manage Practice Questions</h1><button className="btn" onClick={()=>setForm({section:'Reading',topic:'',question_type:'Multiple Choice',question_text:'',option_a:'',option_b:'',option_c:'',option_d:'',correct_answer:'A',difficulty_level:'Intermediate',explanation:''})}>Add Question</button></div>
+  {form&&<form onSubmit={save} className="card mb-4 grid sm:grid-cols-2 gap-3">
+   <label className="text-sm">Section<select className="inp mt-1" value={form.section} onChange={e=>setForm({...form,section:e.target.value})}>{MODS.map(m=><option key={m}>{m}</option>)}</select></label>
+   <label className="text-sm">Difficulty<select className="inp mt-1" value={form.difficulty_level} onChange={e=>setForm({...form,difficulty_level:e.target.value})}>{DIFFS.map(d=><option key={d}>{d}</option>)}</select></label>
+   <label className="text-sm">Topic<input className="inp mt-1" value={form.topic} onChange={e=>setForm({...form,topic:e.target.value})} required/></label>
+   <label className="text-sm">Question type<input className="inp mt-1" value={form.question_type} onChange={e=>setForm({...form,question_type:e.target.value})} required/></label>
+   <label className="sm:col-span-2 text-sm">Question prompt<textarea className="inp mt-1" rows="2" value={form.question_text} onChange={e=>setForm({...form,question_text:e.target.value})} required/></label>
+   <label className="text-sm">Option A<input className="inp mt-1" value={form.option_a||''} onChange={e=>setForm({...form,option_a:e.target.value})}/></label>
+   <label className="text-sm">Option B<input className="inp mt-1" value={form.option_b||''} onChange={e=>setForm({...form,option_b:e.target.value})}/></label>
+   <label className="text-sm">Option C<input className="inp mt-1" value={form.option_c||''} onChange={e=>setForm({...form,option_c:e.target.value})}/></label>
+   <label className="text-sm">Option D<input className="inp mt-1" value={form.option_d||''} onChange={e=>setForm({...form,option_d:e.target.value})}/></label>
+   <label className="text-sm">Correct answer (A/B/C/D or empty)<input className="inp mt-1" value={form.correct_answer||''} onChange={e=>setForm({...form,correct_answer:e.target.value})}/></label>
+   <label className="text-sm">Explanation<input className="inp mt-1" value={form.explanation||''} onChange={e=>setForm({...form,explanation:e.target.value})} required/></label>
+   <div className="sm:col-span-2 flex gap-2"><button className="btn">Save</button><button type="button" className="btn2" onClick={()=>setForm(null)}>Cancel</button></div>
+  </form>}
+  {err&&<ErrBox msg={err} onRetry={load}/>}
+  {!items?<Loading/>:<div className="card overflow-x-auto p-0"><table className="w-full">
+   <thead><tr><th>Section</th><th>Type</th><th>Topic</th><th>Difficulty</th><th>Stumble %</th><th></th></tr></thead>
+   <tbody>{items.map(q=><tr key={q.question_id}><td>{q.section}</td><td className="font-medium">{q.question_type}</td><td>{q.topic}</td><td>{q.difficulty_level}</td><td>{q.stumble_rate}%</td><td className="whitespace-nowrap text-right"><button className="btn2 text-xs mr-1" onClick={()=>setForm({...q})}>Edit</button><button className="btn2 text-xs" onClick={()=>del(q.question_id)}>Delete</button></td></tr>)}</tbody>
+  </table></div>}
+ </>;
+}
+
+function MocksAdminPage(){
+ const {toast}=useC();
+ const [sessions,setSessions]=useState(null),[bookings,setBookings]=useState(null),[form,setForm]=useState(null),[err,setErr]=useState('');
+ const load=useCallback(async()=>{
+  setErr('');
+  try{
+   const [s,b]=await Promise.all([api('/api/mocks/sessions'),api('/api/mocks/bookings')]);
+   setSessions(s);setBookings(b);
+  }catch(e){setErr(e.message)}
+ },[]);
+ useEffect(()=>{load()},[load]);
+
+ const save=async e=>{
+  e.preventDefault();
+  try{
+   const body={...form,duration:Number(form.duration),total_seats:Number(form.total_seats)};
+   if(form.session_id)await api(`/api/mocks/sessions/${form.session_id}`,{method:'PUT',body});
+   else await api('/api/mocks/sessions',{method:'POST',body});
+   setForm(null);toast('Mock session saved.');load();
+  }catch(e){toast(e.message)}
+ };
+ const del=async id=>{try{await api(`/api/mocks/sessions/${id}`,{method:'DELETE'});toast('Session deleted.');load()}catch(e){toast(e.message)}};
+ const cancelBooking=async id=>{try{await api(`/api/mocks/bookings/${id}/cancel`,{method:'POST'});toast('Booking cancelled.');load()}catch(e){toast(e.message)}};
+
+ return <>
+  <div className="flex justify-between items-center mb-4"><h1 className="text-xl font-semibold">Mock Test Management</h1><button className="btn" onClick={()=>setForm({test_name:'',test_type:'Academic',test_date:'2027-01-20',start_time:'10:00',duration:165,total_seats:20,instructor:'Mr. Rahman',status:'Scheduled'})}>Add Session</button></div>
+  {form&&<form onSubmit={save} className="card mb-4 grid sm:grid-cols-2 gap-3">
+   <label className="text-sm">Test name<input className="inp mt-1" value={form.test_name} onChange={e=>setForm({...form,test_name:e.target.value})} required/></label>
+   <label className="text-sm">Type<input className="inp mt-1" value={form.test_type} onChange={e=>setForm({...form,test_type:e.target.value})} required/></label>
+   <label className="text-sm">Date<input className="inp mt-1" type="date" value={form.test_date} onChange={e=>setForm({...form,test_date:e.target.value})} required/></label>
+   <label className="text-sm">Start time<input className="inp mt-1" value={form.start_time} onChange={e=>setForm({...form,start_time:e.target.value})} required/></label>
+   <label className="text-sm">Duration (min)<input className="inp mt-1" type="number" min="15" value={form.duration} onChange={e=>setForm({...form,duration:e.target.value})} required/></label>
+   <label className="text-sm">Total seats<input className="inp mt-1" type="number" min="1" value={form.total_seats} onChange={e=>setForm({...form,total_seats:e.target.value})} required/></label>
+   <label className="text-sm">Instructor<input className="inp mt-1" value={form.instructor} onChange={e=>setForm({...form,instructor:e.target.value})} required/></label>
+   <label className="text-sm">Status<select className="inp mt-1" value={form.status} onChange={e=>setForm({...form,status:e.target.value})}>{['Scheduled','Full','Completed','Cancelled'].map(s=><option key={s}>{s}</option>)}</select></label>
+   <div className="sm:col-span-2 flex gap-2"><button className="btn">Save</button><button type="button" className="btn2" onClick={()=>setForm(null)}>Cancel</button></div>
+  </form>}
+  {err&&<ErrBox msg={err} onRetry={load}/>}
+  {!sessions?<Loading/>:<div className="card overflow-x-auto p-0 mb-6"><table className="w-full">
+   <thead><tr><th>Session</th><th>Date &amp; Time</th><th>Instructor</th><th>Seats</th><th>Status</th><th></th></tr></thead>
+   <tbody>{sessions.map(s=><tr key={s.session_id}><td className="font-medium">{s.test_name}</td><td>{s.test_date} · {s.start_time}</td><td>{s.instructor}</td><td>{s.available_seats}/{s.total_seats}</td><td>{s.status}</td><td className="whitespace-nowrap text-right"><button className="btn2 text-xs mr-1" onClick={()=>setForm({...s})}>Edit</button><button className="btn2 text-xs" onClick={()=>del(s.session_id)}>Delete</button></td></tr>)}</tbody>
+  </table></div>}
+  <h2 className="font-semibold mb-2">Student Bookings</h2>
+  {!bookings?<Loading/>:bookings.length===0?<Empty text="No bookings yet."/>:
+  <div className="card overflow-x-auto p-0"><table className="w-full">
+   <thead><tr><th>Student</th><th>Session</th><th>Date</th><th>Status</th><th></th></tr></thead>
+   <tbody>{bookings.map(b=><tr key={b.booking_id}><td><div className="font-medium">{b.student_name}</div><div className="text-xs muted">{b.student_email}</div></td><td>{b.test_name}</td><td>{b.test_date}</td><td>{b.booking_status}</td><td className="text-right">{b.booking_status==='Confirmed'&&<button className="btn2 text-xs" onClick={()=>cancelBooking(b.booking_id)}>Cancel</button>}</td></tr>)}</tbody>
+  </table></div>}
+ </>;
+}
+
+function RetentionFlagsPage(){
+ const {toast}=useC();
+ const [data,setData]=useState(null),[filter,setFilter]=useState('All'),[err,setErr]=useState('');
+ const load=useCallback(async()=>{setErr('');try{setData(await api('/api/analytics/retention'))}catch(e){setErr(e.message)}},[]);
+ useEffect(()=>{load()},[load]);
+
+ const remind=async s=>{
+  try{
+   await api(`/api/analytics/retention/${s.user_id}/remind`,{method:'POST',body:{}});
+   toast(`Reminder sent to ${s.full_name}.`);load();
+  }catch(e){toast(e.message)}
+ };
+
+ if(err)return <ErrBox msg={err} onRetry={load}/>;
+ if(!data)return <Loading/>;
+ const visible=filter==='All'?data.students:data.students.filter(s=>s.status===filter);
+
+ return <>
+  <Title>Study Retention &amp; Inactivity Flags</Title>
+  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+   <Stat label="Active (<14 days)" value={data.counts.Active}/>
+   <Stat label="At-Risk (14–29 days)" value={data.counts['At-Risk']}/>
+   <Stat label="Dormant (30+ days)" value={data.counts.Dormant}/>
+  </div>
+  <div className="flex flex-wrap gap-2 mb-4">{['All','Active','At-Risk','Dormant'].map(f=><button key={f} className={filter===f?'btn':'btn2'} onClick={()=>setFilter(f)}>{f}</button>)}</div>
+  {visible.length===0?<Empty text="No students match this filter."/>:
+  <div className="card overflow-x-auto p-0"><table className="w-full">
+   <thead><tr><th>Student</th><th>Email</th><th>Last Attempt</th><th>Days Inactive</th><th>Status</th><th>Action</th></tr></thead>
+   <tbody>{visible.map(s=><tr key={s.user_id}>
+    <td className="font-medium">{s.full_name}</td><td className="muted">{s.email}</td><td>{s.last_attempt_date||'Never'}</td>
+    <td>{s.days_inactive!==null?<><b>{s.days_inactive}</b> days</>:<span className="muted">No attempts</span>}</td>
+    <td><span className={'inline-block px-2 py-0.5 rounded text-xs font-semibold '+retBadge(s.status)}>{s.status}</span></td>
+    <td className="text-right">{s.status==='Active'?<span className="text-xs muted">On track</span>:<button className="btn2 text-xs" onClick={()=>remind(s)}>{s.reminder_sent?'Reminder Sent':'Send Reminder'}</button>}</td>
+   </tr>)}</tbody>
+  </table></div>}
+ </>;
+}
+
+function UsersAdminPage({roleFilter,title,readOnly=false}){
+ const {user,toast}=useC();
+ const [items,setItems]=useState(null),[form,setForm]=useState(null),[err,setErr]=useState('');
+ const load=useCallback(async()=>{
+  setErr('');
+  try{setItems(await api('/api/users'+(roleFilter?`?role=${roleFilter}`:'')))}catch(e){setErr(e.message)}
+ },[roleFilter]);
+ useEffect(()=>{load()},[load]);
+
+ const save=async e=>{
+  e.preventDefault();
+  try{
+   if(form.user_id)await api(`/api/users/${form.user_id}`,{method:'PUT',body:{full_name:form.full_name,email:form.email,role:form.role}});
+   else await api('/api/users',{method:'POST',body:{full_name:form.full_name,email:form.email,role:form.role||roleFilter||'student',password:form.password||'demo123'}});
+   setForm(null);toast('User saved.');load();
+  }catch(e){toast(e.message)}
+ };
+ const toggleActive=async u=>{try{await api(`/api/users/${u.user_id}/toggle-active`,{method:'PATCH'});toast('Account status updated.');load()}catch(e){toast(e.message)}};
+ const del=async u=>{try{await api(`/api/users/${u.user_id}`,{method:'DELETE'});toast('User deleted.');load()}catch(e){toast(e.message)}};
+
+ return <>
+  <div className="flex justify-between items-center mb-4"><h1 className="text-xl font-semibold">{title}</h1>{!readOnly&&<button className="btn" onClick={()=>setForm({full_name:'',email:'',role:roleFilter||'student',password:'demo123'})}>Add User</button>}</div>
+  {form&&<form onSubmit={save} className="card mb-4 grid sm:grid-cols-2 gap-3">
+   <label className="text-sm">Full name<input className="inp mt-1" value={form.full_name} onChange={e=>setForm({...form,full_name:e.target.value})} required/></label>
+   <label className="text-sm">Email<input className="inp mt-1" type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} required/></label>
+   {!roleFilter&&<label className="text-sm">Role<select className="inp mt-1" value={form.role} onChange={e=>setForm({...form,role:e.target.value})}>{['student','teacher','admin'].map(r=><option key={r}>{r}</option>)}</select></label>}
+   {!form.user_id&&<label className="text-sm">Initial password<input className="inp mt-1" value={form.password} onChange={e=>setForm({...form,password:e.target.value})} required/></label>}
+   <div className="sm:col-span-2 flex gap-2"><button className="btn">Save</button><button type="button" className="btn2" onClick={()=>setForm(null)}>Cancel</button></div>
+  </form>}
+  {err&&<ErrBox msg={err} onRetry={load}/>}
+  {!items?<Loading/>:items.length===0?<Empty text="No users found."/>:
+  <div className="card overflow-x-auto p-0"><table className="w-full">
+   <thead><tr><th>Name</th><th>Email</th><th>Role</th>{roleFilter==='student'&&<th>Target</th>}<th>Status</th>{!readOnly&&<th></th>}</tr></thead>
+   <tbody>{items.map(u=><tr key={u.user_id}>
+    <td className="font-medium">{u.full_name}</td><td className="muted">{u.email}</td><td className="capitalize">{u.role}</td>
+    {roleFilter==='student'&&<td>{u.target_overall_band?fmtBand(u.target_overall_band):'—'}</td>}
+    <td><span className={'px-2 py-0.5 rounded text-xs font-semibold '+(u.is_active?'pill-ok':'pill-warn')}>{u.is_active?'Active':'Inactive'}</span></td>
+    {!readOnly&&<td className="whitespace-nowrap text-right">{u.user_id!==user.user_id&&<><button className="btn2 text-xs mr-1" onClick={()=>toggleActive(u)}>{u.is_active?'Deactivate':'Activate'}</button><button className="btn2 text-xs mr-1" onClick={()=>setForm({...u})}>Edit</button><button className="btn2 text-xs" onClick={()=>del(u)}>Delete</button></>}</td>}
+   </tr>)}</tbody>
+  </table></div>}
+ </>;
+}
+
+function StudentPerformanceTeacherPage(){
+ const [items,setItems]=useState(null),[err,setErr]=useState('');
+ const load=useCallback(async()=>{setErr('');try{setItems(await api('/api/users?role=student'))}catch(e){setErr(e.message)}},[]);
+ useEffect(()=>{load()},[load]);
+ if(err)return <ErrBox msg={err} onRetry={load}/>;
+ if(!items)return <Loading/>;
+ return <><Title>Student Performance</Title>{items.length===0?<Empty text="No students registered."/>:items.map(s=><div key={s.user_id} className="card mb-3">
+  <div className="flex justify-between items-center mb-2"><span className="font-semibold">{s.full_name} <span className="text-xs muted">({s.current_proficiency||'Intermediate'})</span></span><span className="text-sm text-red-600 font-semibold">Band {fmtBand(s.overall_band)} / Target {fmtBand(s.target_overall_band||7.0)}</span></div>
+  <ModuleBandCards sectionScores={s.section_bands}/>
+ </div>)}</>;
+}
+
+function StaffDashboard({isAdmin}){
+ const {go}=useC();
+ const [ov,setOv]=useState(null),[tr,setTr]=useState(null),[err,setErr]=useState('');
+ const load=useCallback(async()=>{
+  setErr('');
+  try{
+   const [o,t]=await Promise.all([api('/api/analytics/admin-overview'),api('/api/resources/trending?limit=1')]);
+   setOv(o);setTr(t);
+  }catch(e){setErr(e.message)}
+ },[]);
+ useEffect(()=>{load()},[load]);
+
+ if(err)return <ErrBox msg={err} onRetry={load}/>;
+ if(!ov)return <Loading/>;
+
+ return <>
+  <Title>{isAdmin?'Admin Dashboard':'Teacher Dashboard'}</Title>
+  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+   <Stat label="Registered students" value={ov.counts.students}/>
+   <Stat label="Learning resources" value={ov.counts.resources}/>
+   <Stat label="Confirmed mock bookings" value={ov.counts.confirmed_bookings}/>
+   <Stat label="At-Risk / Dormant" value={ov.counts.flagged_students}/>
+  </div>
+  <div className="grid sm:grid-cols-2 gap-3 mb-5">
+   <div className="card flex items-center justify-between"><div><div className="font-semibold text-sm">Top Bookmarked Resource</div><div className="muted text-xs mt-1">{tr?.leaderboard?.[0]?.title||'—'}</div></div>{isAdmin&&<button className="btn2 text-xs" onClick={()=>go('admin-leaderboard')}>Leaderboard</button>}</div>
+   <div className="card flex items-center justify-between"><div><div className="font-semibold text-sm">Retention Monitoring</div><div className="muted text-xs mt-1">{ov.counts.flagged_students} student(s) flagged</div></div><button className="btn2 text-xs" onClick={()=>go((isAdmin?'admin':'teacher')+'-retention')}>View flags</button></div>
+  </div>
+  <h2 className="font-semibold mb-2">Recent platform activity</h2>
+  {ov.recent_activity.length===0?<Empty text="No recent activity logged."/>:ov.recent_activity.map(a=><div key={a.progress_id} className="card mb-2 text-sm flex justify-between gap-2"><span>{a.summary}</span><span className="text-xs muted shrink-0">{a.created_at.slice(0,10)}</span></div>)}
+ </>;
+}
+
+function AdminReportsPage(){
+ const [ov,setOv]=useState(null),[err,setErr]=useState('');
+ const load=useCallback(async()=>{setErr('');try{setOv(await api('/api/analytics/admin-overview'))}catch(e){setErr(e.message)}},[]);
+ useEffect(()=>{load()},[load]);
+ if(err)return <ErrBox msg={err} onRetry={load}/>;
+ if(!ov)return <Loading/>;
+ return <><Title>Reports &amp; Analytics</Title><div className="grid md:grid-cols-2 gap-3">
+  <BarChart title="Average Band by Section (0–9)" maxOverride={9} data={MODS.map(m=>[m,ov.avg_module_bands[m]])}/>
+  <BarChart title="Learning Resources by Section" data={MODS.map(m=>[m,ov.resources_by_module[m]])}/>
+  <BarChart title="Student Retention Status" data={['Active','At-Risk','Dormant'].map(s=>[s,ov.retention_breakdown[s]])}/>
+  <BarChart title="Mock Test Seat Utilization" data={[['Booked Seats',ov.mock_seat_summary.booked_seats],['Available Seats',ov.mock_seat_summary.available_seats]]}/>
+ </div></>;
+}
+
+function SettingsPage(){
+ const {site,setSite,toast}=useC();
+ const [f,setF]=useState(site),[saving,setSaving]=useState(false);
+ useEffect(()=>{setF(site)},[site]);
+ const submit=async e=>{
+  e.preventDefault();setSaving(true);
+  try{
+   const updated=await api('/api/settings',{method:'PUT',body:f});
+   setSite(updated);toast('Settings saved to database.');
+  }catch(e){toast(e.message)}finally{setSaving(false)}
+ };
+ return <><Title>Settings</Title><form onSubmit={submit} className="card max-w-md grid gap-3">
+  <label className="text-sm">Site name<input className="inp mt-1" value={f.site_name} onChange={e=>setF({...f,site_name:e.target.value})} required/></label>
+  <label className="text-sm">Support email<input className="inp mt-1" type="email" value={f.support_email} onChange={e=>setF({...f,support_email:e.target.value})} required/></label>
+  <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={f.allow_registration} onChange={e=>setF({...f,allow_registration:e.target.checked})}/>Allow new student registration</label>
+  <div><button className="btn" disabled={saving}>{saving?'Saving...':'Save settings'}</button></div>
+ </form></>;
+}
+
+const PAGES={
+ student:{
+  dashboard:StudentDashboard,resources:StudentResourcesPage,leaderboard:TrendingLeaderboardPage,
+  stumble:PracticeAndStumblePage,vocabulary:VocabularyPage,calculator:BandCalculatorPage,
+  mistakes:MistakeJournalPage,gap:TargetBandGapPage,booking:StudentBookingPage,
+  plan:StudyPlanPage,activity:StudentActivityPage,bookmarks:BookmarksPage,profile:ProfilePage
+ },
+ teacher:{
+  dashboard:()=><StaffDashboard isAdmin={false}/>,resources:ResourcesAdminPage,questions:QuestionsAdminPage,
+  mocks:MocksAdminPage,students:()=><UsersAdminPage roleFilter="student" title="Student List" readOnly/>,
+  performance:StudentPerformanceTeacherPage,retention:RetentionFlagsPage,stumble:PracticeAndStumblePage,profile:ProfilePage
+ },
+ admin:{
+  dashboard:()=><StaffDashboard isAdmin={true}/>,
+  users:()=><UsersAdminPage title="User Management"/>,
+  teachers:()=><UsersAdminPage roleFilter="teacher" title="Teacher Management"/>,
+  students:()=><UsersAdminPage roleFilter="student" title="Student Management"/>,
+  resources:ResourcesAdminPage,leaderboard:TrendingLeaderboardPage,retention:RetentionFlagsPage,
+  stumble:PracticeAndStumblePage,mocks:MocksAdminPage,reports:AdminReportsPage,settings:SettingsPage
+ }
+};
+
+function Login({site,onAuth}){
+ const [mode,setMode]=useState('login'),[name,setName]=useState(''),[id,setId]=useState(''),[pw,setPw]=useState(''),[busy,setBusy]=useState(false),[err,setErr]=useState('');
+ const submit=async e=>{
+  e.preventDefault();setErr('');setBusy(true);
+  try{
+   const res=mode==='login'
+    ?await api('/api/auth/login',{method:'POST',body:{identifier:id.trim(),password:pw}})
+    :await api('/api/auth/register',{method:'POST',body:{full_name:name.trim(),email:id.trim(),password:pw}});
+   onAuth(res.access_token,res.user);
+  }catch(ex){setErr(ex.message)}finally{setBusy(false)}
+ };
+ return <div className="min-h-screen flex items-center justify-center p-4">
+  <div className="card w-full max-w-sm">
+   <div className="text-center mb-5">
+    <div className="text-2xl font-bold text-red-600">{site.site_name}</div>
+    <div className="muted text-sm">{mode==='login'?'Sign in to continue':'Create a student account'}</div>
+   </div>
+   <form onSubmit={submit} className="grid gap-3">
+    {mode==='register'&&<input className="inp" placeholder="Full name" value={name} onChange={e=>setName(e.target.value)} required/>}
+    <input className="inp" placeholder={mode==='login'?'Email or username':'Email address'} value={id} onChange={e=>setId(e.target.value)} required/>
+    <input className="inp" type="password" placeholder="Password" value={pw} onChange={e=>setPw(e.target.value)} required/>
+    {err&&<div className="text-red-600 text-sm">{err}</div>}
+    <button className="btn py-2" disabled={busy}>{busy?'Please wait...':(mode==='login'?'Login':'Register')}</button>
+   </form>
+   {site.allow_registration&&<div className="text-center mt-3">
+    <button className="text-xs text-red-600 underline bg-transparent border-0 cursor-pointer" onClick={()=>{setMode(mode==='login'?'register':'login');setErr('')}}>
+     {mode==='login'?'Need a student account? Register':'Already have an account? Login'}
+    </button>
+   </div>}
+   <div className="soft rounded p-3 mt-4 text-xs muted">
+    Demo accounts (seeded in MySQL):<br/>
+    student@demo.com / student123<br/>
+    nabil@demo.com / demo123<br/>
+    tania@demo.com / demo123<br/>
+    teacher@demo.com / teacher123<br/>
+    admin@demo.com / admin123
+   </div>
+  </div>
+ </div>;
+}
+
+function Shell({site,user,view,go,logout,children}){
+ const [open,setOpen]=useState(false);
+ return <div className="min-h-screen md:flex">
+  <div className="md:hidden flex items-center justify-between p-3 border-b line card" style={{borderRadius:0}}><b className="text-red-600">{site.site_name}</b><button className="btn2" onClick={()=>setOpen(!open)}>Menu</button></div>
+  <aside className={(open?'block':'hidden')+' md:block md:w-60 shrink-0 p-3 border-r line md:min-h-screen'} style={{background:'var(--surface)'}}>
+   <div className="hidden md:block text-xl font-bold text-red-600 px-2 mb-1">{site.site_name}</div>
+   <div className="muted text-xs px-2 mb-4 capitalize">{user.role} · {user.full_name}</div>
+   <nav className="grid gap-1">{NAV[user.role].map(([k,l])=><button key={k} className={'nav '+(view===k?'on':'')} onClick={()=>{go(user.role+'-'+k);setOpen(false)}}>{l}</button>)}<button className="nav" onClick={logout}>Logout</button></nav>
+  </aside>
+  <main className="flex-1 p-4 md:p-6 max-w-5xl w-full">{children}</main>
+ </div>;
+}
+
+function App(){
+ const [user,setUser]=useState(null);
+ const [booting,setBooting]=useState(true);
+ const [site,setSite]=useState({site_name:'IELTS Odyssey',support_email:'support@ieltsodyssey.example',allow_registration:true});
+ const [hash,setHash]=useState(location.hash.slice(1));
+ const [toastMsg,setToastMsg]=useState('');
+
+ useEffect(()=>{const h=()=>setHash(location.hash.slice(1));addEventListener('hashchange',h);return()=>removeEventListener('hashchange',h)},[]);
+
+ const toast=useCallback(m=>{
+  setToastMsg(m);
+  clearTimeout(window.__tTimer);
+  window.__tTimer=setTimeout(()=>setToastMsg(''),2600);
+ },[]);
+
+ const refreshUser=useCallback(async()=>{
+  const me=await api('/api/auth/me');
+  setUser(me);
+ },[]);
+
+ useEffect(()=>{
+  (async()=>{
+   try{setSite(await api('/api/settings'))}catch(e){}
+   const tok=sessionStorage.getItem('ielts_token');
+   if(tok){
+    try{setUser(await api('/api/auth/me',{token:tok}))}catch(e){sessionStorage.removeItem('ielts_token')}
+   }
+   setBooting(false);
+  })();
+ },[]);
+
+ const go=useCallback(r=>{location.hash=r},[]);
+ const [role,view]=hash.split('-');
+ const valid=user&&role===user.role&&NAV[role].some(n=>n[0]===view);
+
+ useEffect(()=>{
+  if(booting)return;
+  if(!user&&hash!=='login')go('login');
+  else if(user&&!valid)go(user.role+'-dashboard');
+ },[booting,hash,user,valid,go]);
+
+ const handleAuth=(token,u)=>{
+  sessionStorage.setItem('ielts_token',token);
+  setUser(u);
+  go(u.role+'-dashboard');
+  toast(`Welcome, ${u.full_name}!`);
+ };
+
+ const logout=async()=>{
+  try{await api('/api/auth/logout',{method:'POST'})}catch(e){}
+  sessionStorage.removeItem('ielts_token');
+  setUser(null);
+  go('login');
+  toast('Logged out.');
+ };
+
+ if(booting)return <div className="min-h-screen flex items-center justify-center muted text-sm">Connecting to IELTS Odyssey...</div>;
+ if(!user)return <><Login site={site} onAuth={handleAuth}/>{toastMsg&&<div className="toast">{toastMsg}</div>}</>;
+ if(!valid)return null;
+ const Page=PAGES[role][view];
+ return <Ctx.Provider value={{user,site,setSite,go,toast,refreshUser}}>
+  <Shell site={site} user={user} view={view} go={go} logout={logout}><Page/></Shell>
+  {toastMsg&&<div className="toast">{toastMsg}</div>}
+ </Ctx.Provider>;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

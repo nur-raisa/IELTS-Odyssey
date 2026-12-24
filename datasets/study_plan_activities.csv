@@ -1,0 +1,25 @@
+activity_id,section,activity_title,description,difficulty_level,estimated_duration,recommended_band_level,learning_resource_id
+1,Listening,Spot Self-Corrections in Section 1 Dialogues,Complete 15 form-completion items while highlighting speaker corrections.,Intermediate,30,6.5,1
+2,Listening,Map Labelling Directional Drill,Practice two timed Section 2 campus and town map recordings.,Intermediate,25,6.5,2
+3,Listening,Section 3 Paraphrase Tracking Exercise,Match speaker opinions with paraphrased MCQ choices under timed conditions.,Upper-Intermediate,35,7.5,3
+4,Listening,Section 4 Academic Lecture Note-Taking,Listen once to a 6-minute lecture and fill 10 one-word gap notes.,Advanced,40,8.0,4
+5,Listening,"Numbers, Dates & Spelling Bootcamp",Run two rapid dictation sets to eliminate spelling penalties.,Beginner,20,5.5,5
+6,Listening,Pre-Listening Keyword Prediction Practice,Spend 30 seconds underlining grammar cues before playing each audio track.,Upper-Intermediate,25,7.0,6
+7,Reading,3-Minute Skim & Scan Passage Warmup,Extract paragraph main ideas and proper nouns before reading questions.,Beginner,25,5.5,7
+8,Reading,True/False/Not Given Precision Set,Answer 12 TFNG statements and write down the exact justifying line.,Intermediate,35,6.5,8
+9,Reading,Matching Headings Timed Sprint,Match headings for two full academic passages within 22 minutes.,Upper-Intermediate,35,7.5,9
+10,Reading,Boxed Summary Completion Practice,Predict parts of speech and match synonyms across two summary blanks.,Intermediate,30,6.5,10
+11,Reading,Passage 3 Yes/No/Not Given Workshop,Analyze writer claims and hedging verbs in an opinionated research text.,Advanced,40,8.0,11
+12,Reading,Complex Academic Clause Deconstruction,Break down 10 dense Passage 3 sentences into core claims and caveats.,Advanced,35,8.0,12
+13,Writing,Write Three Task 1 Overviews,"Draft 3-sentence overviews for a line graph, bar chart, and mixed table.",Intermediate,30,6.5,13
+14,Writing,Timed Task 2 Essay Outline & Full Draft,Plan for 5 minutes and write a 270-word opinion essay in 35 minutes.,Intermediate,45,7.0,14
+15,Writing,Process Diagram Passive Voice Drill,Write a full 160-word manufacturing process report using passive structures.,Upper-Intermediate,35,7.5,15
+16,Writing,Cohesion Audit on Previous Essay,Revise a prior Task 2 essay to remove repetitive linkers and improve flow.,Upper-Intermediate,30,7.5,16
+17,Writing,Complex Sentence Upgrade Lab,"Rewrite 8 simple Task 2 sentences using inversion, participles, and concessions.",Advanced,35,8.0,17
+18,Writing,Grammar Proofreading Checklist Drill,"Self-edit two practice essays for articles, tense shifts, and verb agreement.",Beginner,25,6.0,18
+19,Speaking,Part 1 Rapid-Fire Fluency Drill,Record 10 everyday Part 1 answers aiming for 20-second natural responses.,Beginner,20,6.0,19
+20,Speaking,Part 2 Cue Card 2-Minute Recordings,Prepare 1-minute notes and record two complete Part 2 long turns.,Intermediate,30,6.5,20
+21,Speaking,Part 3 Abstract Argument Practice,Answer 6 society and technology follow-up questions with balanced viewpoints.,Upper-Intermediate,30,7.5,21
+22,Speaking,Pronunciation Shadowing & Stress Session,Shadow 5 minutes of academic audio focusing on chunking and sentence stress.,Upper-Intermediate,25,7.5,22
+23,Speaking,Topic Collocation Upgrade Drill,Re-record a Part 2 answer replacing generic adjectives with precise collocations.,Advanced,30,8.0,23
+24,Speaking,Full 14-Minute Self-Assessed Mock,"Complete Parts 1, 2, and 3 in one sitting and score against band descriptors.",Intermediate,35,7.0,24
